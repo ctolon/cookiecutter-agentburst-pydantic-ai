@@ -57,8 +57,9 @@ The default is bold. What you do not choose leaves no code, dependency or servic
 | `ocr` | no: a docling-serve server that reads scans, pictures and old Office formats |
 | `vector_store` | **milvus**, pgvector, qdrant, elasticsearch, opensearch, weaviate, chroma, redis, mongodb, pinecone |
 | `file_storage` | **filesystem** (local, NFS), s3 (AWS S3; MinIO for development), ceph, azure_blob, gcs |
+| `audit_copy` | **none**, s3, postgres, kafka: a second copy of the audit trail |
 | `embedding_provider` | **hash** (development), openai_compatible, azure_openai, google_genai, bedrock, ollama, cohere, voyageai |
-| `all_adapters` | no: keeps every queue, vector store and storage adapter, to switch by configuration |
+| `all_adapters` | no: keeps every queue, vector store, storage and audit adapter, to switch by configuration |
 | `vault`, `aws_secrets`, `azure_secrets`, `gcp_secrets` | no: sources of secrets besides environment variables and files, and a KMS that locks the encryption keys |
 | `mongodb_keys` | no: MongoDB as a place for the locked encryption keys, besides the database |
 | `jwt_auth` | **yes**: JWT, OIDC and OAuth2 besides API keys and basic auth |
@@ -130,3 +131,7 @@ This creates projects with fourteen sets of choices and runs the checks and test
 ```sh
 uvx --with cookiecutter --with pytest-xdist --with pyyaml pytest tests -n 3
 ```
+
+## License
+
+The template is under the [MIT license](LICENSE). The option `license` decides about the project you make with it: `none` adds no license file, and the project is yours.

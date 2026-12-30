@@ -49,7 +49,7 @@ from agentburst.api.routers import mcp
 from agentburst.api.routers import mcp_server
 #% endif
 #% if cookiecutter.openai_api
-from agentburst.api.routers import openai
+from agentburst.api.routers import openai, responses
 #% endif
 #% if cookiecutter.schedules
 from agentburst.api.routers import schedules
@@ -142,7 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         #% endif
         "webhooks": (f.webhooks, [admin.webhooks_router]),
         #% if cookiecutter.openai_api
-        "openai": (f.openai_compat, [openai.router]),
+        "openai": (f.openai_compat, [openai.router, responses.router]),
         #% endif
         #% if cookiecutter.ag_ui
         "agui": (f.agui, [agui.router]),

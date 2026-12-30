@@ -17,7 +17,7 @@ from microsandbox import (
     SecurityProfile,
 )
 
-from agentburst.agent_runtime.sandbox.shell import IMAGE, WORKDIR, ShellMachine, limited
+from agentburst.agent_runtime.sandbox.shell import IMAGE, WORKDIR, ShellMachine, capped, limited
 from agentburst.config.settings import SandboxSettings
 
 
@@ -74,7 +74,7 @@ class Microsandbox(ShellMachine):
         raise NotImplementedError  # `_run_async` does it: the library is asynchronous
 
     async def _run_async(self, script: str, env: dict[str, str], seconds: int) -> tuple[int, bytes, bytes]:
-        program, *arguments = limited(script, seconds)
+        program, *arguments = limited(capped(script), seconds)
         try:
             done = await self.machine.exec(program, arguments, env={"HOME": WORKDIR, **env}, cwd=WORKDIR, timeout=seconds + 10)
         except ExecTimeoutError:

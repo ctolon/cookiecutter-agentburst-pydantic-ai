@@ -98,3 +98,28 @@ def test_the_whole_way(made: Path) -> None:
     assert "docs/new-page.md" in upgrade(made, code=2)
     marked = (made / "docs/new-page.md").read_text()
     assert "<<<<<<<" in marked and "by us" in marked and "by the template" in marked
+
+
+def test_nothing_is_committed_when_git_cannot_apply_the_changes(made: Path) -> None:
+    template = made.parent / "template"
+    with (made / ".gitignore").open("a") as f:
+        f.write("docs/in-the-way.md\n")
+    save(made, "before")
+    before, branch = git(made, "rev-parse", "HEAD"), git(made, "branch", "--show-current")
+    (made / "docs/in-the-way.md").write_text("ours, and git does not know it\n")
+    (template / INSIDE / "docs/in-the-way.md").write_text("theirs\n")
+    save(template, "in the way")
+    assert "nothing was changed" in upgrade(made, code=1)
+    assert git(made, "rev-parse", "HEAD") == before and git(made, "branch", "--show-current") == branch
+    assert (made / "docs/in-the-way.md").read_text().startswith("ours")
+    (made / "docs/in-the-way.md").unlink()
+
+    (template / INSIDE / "docs/how-to/one-more.md").write_text("theirs\n")
+    save(template, "one more")
+    (made / "docs/how-to").chmod(0o555)  # git can write nothing here
+    try:
+        assert "could not apply" in upgrade(made, code=1)
+    finally:
+        (made / "docs/how-to").chmod(0o755)
+    assert git(made, "rev-parse", "HEAD") == before and git(made, "branch", "--show-current") == branch
+    assert not git(made, "status", "--porcelain") and not git(made, "branch", "--list", f"template-{git(template, 'rev-parse', 'HEAD')[:10]}*")

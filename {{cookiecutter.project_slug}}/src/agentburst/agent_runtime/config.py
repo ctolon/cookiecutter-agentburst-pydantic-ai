@@ -76,6 +76,14 @@ class AgentConfig(BaseModel):
         default=False, description="Adds a copy of the agent for long side tasks, with a context of its own"
     )
     max_delegations: int = Field(default=10, ge=1, le=100, description="Tasks for subagents in one run")
+    max_parallel_delegations: int | None = Field(
+        default=None, ge=1, le=100, description="How many of them work at the same time; agents.max_parallel_delegations when empty"
+    )
+    #% if cookiecutter.code_interpreter in ["python", "both"]
+    delegation_scripts: bool = Field(
+        default=False, description="The agent may also write a script that starts many subagents and combines what they find. Only with subagents that read and never ask the user"
+    )
+    #% endif
 
     # --- planning, files, skills, code ---
     planning: bool = Field(default=False, description="Lets the agent keep a to-do list for the conversation")
@@ -149,6 +157,13 @@ class AgentConfig(BaseModel):
         #% if cookiecutter.code_interpreter in ["python", "both"]
         if self.code_tools and not ("python" in self.code_interpreter and set(self.code_tools) <= set(self.tools)):
             raise ValueError("code_tools needs python in code_interpreter, and tools that the agent has")
+        #% endif
+        #% if cookiecutter.code_interpreter in ["python", "both"]
+        if self.delegation_scripts:
+            if "python" not in self.code_interpreter or not (self.subagents or self.general_purpose_subagent):
+                raise ValueError("delegation_scripts needs subagents, and python in code_interpreter")
+            if self.files != "none"{% if cookiecutter.sandbox != "none" %} or self.sandbox{% endif %}:
+                raise ValueError("delegation_scripts needs files: none{% if cookiecutter.sandbox != "none" %} and sandbox: false{% endif %}; many subagents at once would overwrite each other's work")
         #% endif
         if self.thinking and self.temperature is not None:
             raise ValueError("models that think do not accept a temperature; set only one of the two")

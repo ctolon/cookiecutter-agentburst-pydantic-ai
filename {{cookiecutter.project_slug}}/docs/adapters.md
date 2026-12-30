@@ -33,7 +33,7 @@ Carries the ids of jobs from the scheduler to the workers, at least once. Each r
 | `rabbitmq` | RabbitMQ is there anyway | `rabbitmq` | Quorum queue |
 #% endif
 #% if p.queue == "temporal" or p.all_adapters
-| `temporal` | You want to see and restart jobs in Temporal's web page | `temporal` | Each job is a workflow. Only ids reach Temporal. `namespace`, `api_key` for Temporal Cloud |
+| `temporal` | You want to see and restart jobs in Temporal's web page | `temporal` | Each job is a workflow. Only ids reach Temporal. `namespace`, `api_key` for Temporal Cloud. `temporal_mode: steps` shows every step: [temporal.md](temporal.md) |
 #% endif
 #% if p.queue == "sqs" or p.all_adapters
 | `sqs` | AWS | `sqs` | Standard queue; `region`. An `http` address in `url` names another server, such as ElasticMQ |
@@ -196,6 +196,13 @@ Checkpoints and the files of agents are in the database. `persistence.checkpoint
 The packages of `openai` and `anthropic` are always installed.
 
 Reasoning is shown when the server sends it, also as `reasoning_content` or `reasoning` as vLLM and others do. `thinking` of an agent asks for it.
+
+Some models go on better after a tool call when they get their own thinking back. `keep_reasoning: true` beside a model in `llm.models` does that:
+
+- Only the same model gets it, only within the same answer, in the form its provider sent, with the signature. Other models and later answers never see it.
+- It is held in memory and never saved. After a crash or an approval, the model goes on without it.
+- It costs input tokens for every tool call.
+- Leave it off for models that ignore their earlier thinking. Try it with your model before you rely on it: the tests here use a stand-in, not a real provider.
 {{ "" }}
 ## Guards
 
@@ -206,6 +213,8 @@ A guard of `guardrails.models` is a chat model from [Models](#models) or a class
 | `tei` | `http://…/predict` of [Text Embeddings Inference](https://github.com/huggingface/text-embeddings-inference) | Names of the model, with the score from which they count | Runs on a CPU. A text that is too long for the model is an error, so set `max_chars` to fit: about three characters for each token |
 | `vllm` | `http://…/classify` of vLLM | Numbers of the classes, such as `1`, as in `id2label` of the model. vLLM names only the likeliest one | `model` is the name vLLM serves |
 | `moderations` | `https://api.openai.com/v1/moderations`, or a service with the same API | Empty: what the service flags. Otherwise its categories with a score | `api_key`, `model` |
+| `litellm` | `http://…/guardrails/apply_guardrail` of a LiteLLM proxy | | `model` is the name of the guardrail there, so every provider LiteLLM knows can be used: [how](how-to/connect-a-guardrail-service.md) |
+| `guardrail` | `http://…/beta/litellm_basic_guardrail_api` of a service with LiteLLM's generic guardrail API | | A small service of your own can have it: [the contract](how-to/connect-a-guardrail-service.md#a-service-of-your-own) |
 
 | For `type: safety` | `llm.models` |
 |---|---|
@@ -246,6 +255,24 @@ A guard of `guardrails.models` is a chat model from [Models](#models) or a class
 - Metrics are always there for Prometheus.{% if p.langfuse %} Langfuse gets traces with `features.langfuse`.{% endif %}{% if p.opentelemetry %} `telemetry.otlp_endpoint` sends OpenTelemetry traces.{% endif %} See [operations.md](operations.md#observability).
 - Secrets come from environment variables and files{% if p.vault or p.aws_secrets or p.azure_secrets or p.gcp_secrets %}, and from the stores in [configuration.md](configuration.md#references-to-secrets){% endif %}.
 
+#% if p.audit_copy != "none" or p.all_adapters
+## Copy of the audit trail
+
+`audit.copy_to.backend`, empty by default. The settings and how to check a copy are in [operations.md](operations.md#audit-trail).
+
+| | When |
+|---|---|
+#% if p.audit_copy == "s3" or p.all_adapters
+| `s3` | A bucket with object lock keeps it from everybody, also from you |
+#% endif
+#% if p.audit_copy == "postgres" or p.all_adapters
+| `postgres` | A database whose administrators are other people |
+#% endif
+#% if p.audit_copy == "kafka" or p.all_adapters
+| `kafka` | A system that watches security already reads from there |
+#% endif
+
+#% endif
 ## Encryption keys
 
 | `security.keys.store` | Extra | Good to know |

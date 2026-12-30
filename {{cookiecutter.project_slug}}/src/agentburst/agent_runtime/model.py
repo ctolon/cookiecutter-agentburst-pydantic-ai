@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -41,12 +41,16 @@ from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings
 
 from agentburst.config.settings import Backoff
+from agentburst.agent_runtime.budget import Budget, current_budget
 from agentburst.agent_runtime.guards import StreamGuard, current_guard
 from agentburst.agent_runtime import trace
 from agentburst.agent_runtime.images import Ref, Shown, current_images
 from agentburst.domain.pii import PiiVault, StreamUnmasker
 
 current_vault: ContextVar[PiiVault | None] = ContextVar("current_vault", default=None)
+kept_reasoning: ContextVar[dict[tuple[str, str], list[Any]] | None] = ContextVar("kept_reasoning", default=None)
+"""What a model thought before a tool call, as its provider sent it, by model and call. Only for the answer being written: a
+model writes masked text, so this holds nothing that it may not see, but no other model may get it."""
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +72,7 @@ def _args(part: ToolCallPart, vault: PiiVault | None) -> Any:
         return vault.mask(str(part.args))
 
 
-def _outgoing(message: ModelMessage, vault: PiiVault | None) -> ModelMessage:
+def _outgoing(message: ModelMessage, vault: PiiVault | None, thoughts: Mapping[tuple[str, str], list[Any]] | None = None, model: str = "") -> ModelMessage:
     if isinstance(message, ModelResponse):
         # Rebuilt from text and tool calls only: provider-specific parts would leak the originals and
         # break a fallback to another provider.
@@ -77,6 +81,7 @@ def _outgoing(message: ModelMessage, vault: PiiVault | None) -> ModelMessage:
             if isinstance(p, TextPart):
                 parts.append(TextPart(vault.mask(p.content) if vault else p.content))
             elif isinstance(p, ToolCallPart):
+                parts = [*(thoughts or {}).get((model, p.tool_call_id), []), *parts]
                 parts.append(ToolCallPart(p.tool_name, _args(p, vault), p.tool_call_id))
         return ModelResponse(parts=parts, timestamp=message.timestamp)
     if not vault:
@@ -89,6 +94,18 @@ def _outgoing(message: ModelMessage, vault: PiiVault | None) -> ModelMessage:
         ],
         instructions=vault.mask(message.instructions) if message.instructions else None,
     )
+
+
+class _Listening(PiiVault):
+    """Notes which texts would be masked, so that names can be looked for in them first."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.heard: list[str] = []
+
+    def mask(self, text: str) -> str:
+        self.heard.append(text)
+        return text
 
 
 def _images_of(content: Any) -> list[Ref]:
@@ -131,6 +148,22 @@ def _readable(messages: list[ModelMessage], params: ModelRequestParameters) -> I
                 yield "assistant" if isinstance(p, TextPart) else "system", p.content
 
 
+def _tools(params: ModelRequestParameters) -> Iterator[str]:
+    for t in [*params.function_tools, *params.output_tools]:
+        yield f"{t.name}{t.description or ''}{t.parameters_json_schema}"
+
+
+def _new_text(event: Any) -> str:
+    match event:
+        case PartStartEvent(part=TextPart(content=text) | ThinkingPart(content=text)):
+            return text
+        case PartDeltaEvent(delta=TextPartDelta(content_delta=text) | ThinkingPartDelta(content_delta=text)):
+            return text or ""
+        case PartStartEvent(part=ToolCallPart(args=args)) | PartDeltaEvent(delta=ToolCallPartDelta(args_delta=args)):
+            return args if isinstance(args, str) else str(args or "")
+    return ""
+
+
 @dataclass
 class _Restored(StreamedResponse):
     """A model's stream with personal data put back, reduced to plain text and tool calls."""
@@ -139,6 +172,8 @@ class _Restored(StreamedResponse):
     vault: PiiVault | None
     call: trace.ModelCall
     guard: StreamGuard | None = None
+    budget: Budget | None = None
+    thoughts: dict[tuple[str, str], list[Any]] | None = None
     _open: dict[tuple[str, int], StreamUnmasker] = field(default_factory=dict, init=False)
     _writing: int = field(default=0, init=False)
 
@@ -219,12 +254,20 @@ class _Restored(StreamedResponse):
     async def _get_event_iterator(self) -> AsyncIterator[ModelResponseStreamEvent]:
         async for event in self.source:
             self._usage = self.source.usage
+            if self.budget:
+                self.budget.wrote(_new_text(event))
             for e in await self._map(event):
                 yield e
         for e in [*await self._flush(), *await self._finish_text()]:
             yield e
         self._usage, self.finish_reason = self.source.usage, self.source.finish_reason
         self.call.finished(self._usage.input_tokens, self._usage.output_tokens)
+        if self.budget:
+            self.budget.done(self._usage.input_tokens, self._usage.output_tokens)
+        if self.thoughts is not None:
+            said = self.source.get().parts
+            if first := next((x.tool_call_id for x in said if isinstance(x, ToolCallPart)), None):
+                self.thoughts[self.model_name, first] = [x for x in said if isinstance(x, ThinkingPart)]
 
     async def close_stream(self) -> None:
         await self.source.close_stream()
@@ -252,9 +295,9 @@ def _broken(e: Exception) -> bool:
 
 
 class GuardedModel(WrapperModel):
-    def __init__(self, wrapped: Model, mask: bool, retries: int, backoff: Backoff) -> None:
+    def __init__(self, wrapped: Model, mask: bool, retries: int, backoff: Backoff, keep_reasoning: bool = False) -> None:
         super().__init__(wrapped)
-        self._mask, self._retries, self._backoff = mask, retries, backoff
+        self._mask, self._retries, self._backoff, self._keep = mask, retries, backoff, keep_reasoning
 
     async def request(
         self,
@@ -277,21 +320,30 @@ class GuardedModel(WrapperModel):
     ) -> AsyncGenerator[StreamedResponse]:
         vault = (current_vault.get() or PiiVault()) if self._mask else None
         params = model_request_parameters
+        if vault:
+            listening = _Listening()
+            for m in messages:
+                _outgoing(m, listening)
+            await vault.learn([*listening.heard, *(p.content for p in params.instruction_parts or ())])
         if vault and params.instruction_parts:
             masked = [replace(p, content=vault.mask(p.content)) for p in params.instruction_parts]
             params = replace(params, instruction_parts=masked)
         refs = [ref for m in messages for p in m.parts if isinstance(p, UserPromptPart) for ref in _images_of(p.content)]
         images = current_images.get()
         shown = await images.shown(refs, self._mask) if images and refs else {}
-        outgoing = [_with_images(_outgoing(m, vault), shown) for m in messages]
+        thoughts = kept_reasoning.get() if self._keep else None
+        outgoing = [_with_images(_outgoing(m, vault, thoughts, self.model_name), shown) for m in messages]
+        budget = current_budget.get()
         for attempt in count(1):
+            if budget:
+                budget.ask([*(text for _, text in _readable(outgoing, params)), *_tools(params)])
             call = trace.ModelCall(self.model_name, lambda: _readable(outgoing, params), lambda: [t.name for t in params.function_tools], self._mask)
             guard = run_guard.stream() if (run_guard := current_guard.get()) else None
             answering = False
             try:
                 async with self.wrapped.request_stream(outgoing, model_settings, params, run_context) as stream:
                     answering = True
-                    yield _Restored(model_request_parameters=model_request_parameters, source=stream, vault=vault, call=call, guard=guard)
+                    yield _Restored(model_request_parameters=model_request_parameters, source=stream, vault=vault, call=call, guard=guard, budget=budget, thoughts=thoughts)
                 return
             except Exception as e:
                 call.failed(e)
@@ -301,10 +353,10 @@ class GuardedModel(WrapperModel):
             await asyncio.sleep(self._backoff.wait(attempt))
 
 
-def guarded(models: Sequence[tuple[Model, bool]], retries: int, backoff: Backoff) -> Model:
-    """Models in order of preference, each with whether its input must be masked.
+def guarded(models: Sequence[tuple[Model, bool, bool]], retries: int, backoff: Backoff) -> Model:
+    """Models in order of preference, each with whether its input must be masked and whether it gets its thinking back.
 
     The next one is tried only until the first text arrives. Switching later would show the user two answers.
     """
-    first, *others = [GuardedModel(m, mask, retries, backoff) for m, mask in models]
+    first, *others = [GuardedModel(m, mask, retries, backoff, keep) for m, mask, keep in models]
     return FallbackModel(first, *others, fallback_on=(Exception,)) if others else first

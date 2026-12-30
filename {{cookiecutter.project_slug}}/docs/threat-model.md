@@ -55,11 +55,11 @@ The risks by name; their numbers change between editions.
 | Risk | Here | Left for you |
 |---|---|---|
 | Prompt injection | Tools, groups and approvals are fixed outside of the model; `hitl.untrusted`; `guardrails` rules for phrases you know, or a classifier in `guardrails.models` | Keep agents that read the web apart from agents that change things |
-| Disclosure of sensitive information | Masking before external models, `redact` rules on answers, owner check on every row, encryption{% if p.rag %}, groups on documents{% endif %} | Names and addresses are not recognised.{% if p.rag %} Passages and vectors are not encrypted: encrypt the disks{% endif %} |
+| Disclosure of sensitive information | Masking before external models, `redact` rules on answers, owner check on every row, encryption{% if p.rag %}, groups on documents{% endif %} | Names and addresses are only recognised with [`names.url`](how-to/mask-names.md), and never all of them.{% if p.rag %} Passages are not encrypted unless [`knowledge.encrypt_passages`](how-to/encrypt-passages.md) is on, vectors never: encrypt the disks{% endif %} |
 | Excessive agency | An agent has only the tools in its definition; writing tools ask; the ledger lets a call happen once; limits on calls and time | Write tools that take the user from `ctx`, never from an argument |
 | Supply chain | Locked versions{% if p.github_actions %}; the workflow `security` checks packages, images and the history for secrets; actions are pinned to a commit; released images carry a package list and a signed origin{% else %}; `make audit`{% endif %} | {% if p.mcp %}MCP servers run code of others: pin their version too. {% endif %}Model weights you host yourself |
 | Poisoned data and models | {% if p.rag %}Only `knowledge:write` adds documents, and an answer names its sources; {% endif %}notes of an agent belong to one user | {% if p.rag %}Who can write into the folders and buckets that are synced{% else %}Where your tools get their data{% endif %} |
-| Unbounded consumption | Rate limit, tokens per day, limits per run for calls, time and size | Set `quota.tokens_per_day`: it is off by default |
+| Unbounded consumption | Rate limit, tokens per day, limits per run for calls, time and size | Set `quota.tokens_per_day` and `quota.tokens_per_run`: they are off by default |
 | Misinformation | {% if p.rag %}Sources with every answer{% endif %}{% if p.rag and p.evals %}, {% endif %}{% if p.evals %}evaluations that can stop a release{% endif %}{% if not p.rag and not p.evals %}Results of tools stay visible in the conversation{% endif %} | Say to users that answers can be wrong |
 | Leaked system prompt | Assume that it leaks: no secret and no rule of access is in it | Do not write any into yours |
 #% if p.rag

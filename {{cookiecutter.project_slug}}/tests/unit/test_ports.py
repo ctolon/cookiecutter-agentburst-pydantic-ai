@@ -15,6 +15,7 @@ PORTS: dict[str, Any] = {
     "keys": ports.KeyStore,
     "queue": ports.MessageQueue,
     "eventbus": ports.EventBus,
+    "audit": ports.AuditSink,
     #% if cookiecutter.rag
     "vector": ports.VectorStore,
     "storage": ports.ObjectStorage,

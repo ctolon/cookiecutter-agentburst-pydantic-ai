@@ -5,7 +5,11 @@ from typing import Any
 import modal
 from pydantic_ai_harness.modal_sandbox import ModalSandbox, ModalSandboxBackend
 
+from agentburst.agent_runtime.sandbox.shell import Capped
 from agentburst.config.settings import SandboxSettings
+
+
+class Machine(Capped, ModalSandboxBackend): ...
 
 
 class ModalSandboxes:
@@ -26,7 +30,7 @@ class ModalSandboxes:
         )
         machine = ModalSandboxBackend(sandbox=sandbox)
         await machine.run(["mkdir", "-p", "/workspace"])  # Modal starts no command in a folder that does not exist
-        return ModalSandboxBackend(ref=machine.ref, working_dir="/workspace")
+        return Machine(ref=machine.ref, working_dir="/workspace")
 
     async def close(self, machine: Any) -> None:
         if machine.ref:

@@ -56,6 +56,10 @@ The settings are the frame: an agent can only name what exists there, and only m
 #% endif
 | `subagents`, `max_delegations` | Specialists with their own prompt, tools and context. Their actions need approval too |
 | `general_purpose_subagent` | Adds a copy of the agent for long side tasks |
+| `max_parallel_delegations` | How many subagents work at the same time; `agents.max_parallel_delegations` when empty |
+#% if p.code_interpreter in ["python", "both"]
+| `delegation_scripts` | The agent may write a script that starts many subagents, see [how-to/add-a-subagent.md](how-to/add-a-subagent.md#a-team-that-the-agent-puts-together) |
+#% endif
 | `planning` | A to-do list for tasks with several steps |
 | `files` | `none`, `scratch` (lives with the conversation) or `persistent` (also `/memories/`, kept for each user) |
 | `long_term_memory` | Loads `/memories/AGENTS.md` into every conversation; the agent keeps it up to date. Needs `persistent` |

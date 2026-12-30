@@ -35,6 +35,9 @@ def choose(chosen: str, folder: str, names: list[str], part: bool = True) -> Non
 choose("{{ cookiecutter.queue }}", "queue", ["nats", "kafka", "rabbitmq", "temporal", "sqs", "pubsub", "service_bus"])
 choose("{{ cookiecutter.event_bus }}", "eventbus", ["nats", "postgres", "rabbitmq", "kafka"])
 remove(ALL or "{{ cookiecutter.event_bus }}" in ("rabbitmq", "kafka"), f"{SRC}/adapters/eventbus/tail.py")
+choose("{{ cookiecutter.audit_copy }}", "audit", ["s3", "postgres", "kafka"])
+remove(ALL or "{{ cookiecutter.queue }}" == "temporal", "tests/contract/test_temporal.py", "docs/temporal.md")
+remove(ALL or "{{ cookiecutter.audit_copy }}" != "none", f"{SRC}/adapters/audit", "tests/contract/test_audit_copy.py")
 if RAG:
     stores = ["milvus", "pgvector", "qdrant", "elasticsearch", "opensearch", "weaviate", "chroma", "redis", "mongodb", "pinecone"]
     choose("{{ cookiecutter.vector_store }}", "vector", stores)
@@ -45,7 +48,7 @@ remove(RAG, f"{SRC}/adapters/vector", f"{SRC}/adapters/storage", f"{SRC}/adapter
        f"{INTEGRATION}/test_search.py", f"{SRC}/adapters/persistence/filters.py")  # fmt: skip
 remove(ALL or {{ cookiecutter.mongodb_keys }}, f"{SRC}/adapters/keys/mongodb.py")
 remove({{ cookiecutter.jwt_auth }}, *(f"{SRC}/adapters/auth/{x}.py" for x in ("jwt", "oauth2", "claims")))
-remove({{ cookiecutter.openai_api }}, f"{SRC}/api/routers/openai.py", f"{INTEGRATION}/test_openai.py")
+remove({{ cookiecutter.openai_api }}, f"{SRC}/api/routers/openai.py", f"{SRC}/api/routers/responses.py", f"{INTEGRATION}/test_openai.py")
 remove({{ cookiecutter.ag_ui }}, f"{SRC}/api/routers/agui.py", f"{INTEGRATION}/test_agui.py")
 remove({{ cookiecutter.a2a }}, f"{SRC}/api/routers/a2a.py", f"{SRC}/agent_runtime/tools/a2a.py", f"{INTEGRATION}/test_a2a.py")
 remove({{ cookiecutter.mcp }}, f"{SRC}/agent_runtime/tools/mcp.py", f"{INTEGRATION}/test_mcp.py", f"{SRC}/adapters/mcp", f"{SRC}/api/routers/mcp.py")
@@ -67,8 +70,7 @@ for provider in ("docker", "pod", "opensandbox", "openshell", "kubernetes", "mic
     if SANDBOX not in ("none", "all", provider):
         remove(False, f"{SRC}/agent_runtime/sandbox/{provider}.py")
 LOCAL = ("docker", "pod", "opensandbox", "openshell", "kubernetes", "microvm", "microsandbox")
-if SANDBOX != "none":
-    remove(SANDBOX in (*LOCAL, "all"), f"{SRC}/agent_runtime/sandbox/shell.py")
+remove(SANDBOX != "none", "tests/unit/test_sandbox_output.py")
 remove(SANDBOX in (*LOCAL, "all"), "tests/contract/test_sandbox.py")
 KUBERNETES, MONITORING = {{ cookiecutter.kubernetes }}, {{ cookiecutter.monitoring }}
 remove(SANDBOX in ("kubernetes", "all"), "kubernetes/sandbox")
@@ -93,7 +95,7 @@ remove(SANDBOX in ("openshell", "all"), "deploy/openshell.toml")
 remove(SANDBOX != "none", "docs/sandbox.md")
 remove({{ cookiecutter.playground }}, "docs/playground-and-chat.md")
 remove({{ cookiecutter.rag }}, "tests/unit/test_vector_settings.py", "docs/vector-stores.md", "docs/knowledge.md")
-remove(RAG, "docs/how-to/add-a-knowledge-base.md", "docs/how-to/add-a-document-source.md")
+remove(RAG, "docs/how-to/encrypt-passages.md", "docs/how-to/add-a-knowledge-base.md", "docs/how-to/add-a-document-source.md")
 remove(SANDBOX != "none", "docs/how-to/add-a-sandbox.md")
 remove({{ cookiecutter.a2a }}, "docs/how-to/add-a-remote-agent.md")
 remove({{ cookiecutter.schedules }}, "docs/how-to/add-a-schedule.md")
@@ -101,7 +103,7 @@ remove({{ cookiecutter.evals }}, "docs/how-to/add-an-evaluation.md")
 if {{ cookiecutter.evals }}:
     remove(RAG, f"{SRC}/evals/search.py")
 remove({{ cookiecutter.skills }}, "docs/how-to/add-a-skill.md")
-remove({{ cookiecutter.mcp }}, "docs/how-to/add-an-mcp-server.md", "docs/how-to/connect-accounts-of-users.md", f"{SRC}/domain/forms.py", "tests/unit/test_forms.py")
+remove({{ cookiecutter.mcp }}, "docs/how-to/add-an-mcp-server.md", "docs/how-to/add-a-browser.md", "docs/how-to/connect-accounts-of-users.md", f"{SRC}/domain/forms.py", "tests/unit/test_forms.py")
 remove({{ cookiecutter.web }}, "web")
 if {{ cookiecutter.web }}:
     remove(RAG, "web/src/app/admin/(panel)/knowledge", "web/src/components/admin/knowledge.tsx")

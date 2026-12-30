@@ -8,7 +8,7 @@ flowchart LR
   start([You want to]) --> try[Try it] --> gs[getting-started]
   start --> know[Understand it] --> arch[system-design,<br/>architecture] --> harness[harness] --> mem[memory{% if p.rag %}, knowledge{% endif %}]
   start --> extend[Extend it] --> tool[add-a-tool] --> custom[build-a-custom-harness]
-  start --> run[Run it] --> conf[configuration] --> ops[operations]{% if p.kubernetes %} --> k8s[kubernetes]{% endif %}
+  start --> run[Run it] --> setup[choose-a-setup] --> conf[configuration] --> ops[operations]{% if p.kubernetes %} --> k8s[kubernetes]{% endif %}
 ```
 
 | Understand | |
@@ -32,7 +32,11 @@ flowchart LR
 |---|---|
 | [configuration.md](configuration.md) | Every setting and every field of an agent, with its default |
 | [agents.md](agents.md) | The definition of an agent |
+| [database.md](database.md) | Every table and column, with its type and meaning, and what belongs to what |
 | [tools.md](tools.md) | Built-in tools, approval rules{% if p.mcp %}, MCP servers{% endif %}{% if p.a2a %}, other agents{% endif %} |
+#% if p.queue == "temporal" or p.all_adapters
+| [temporal.md](temporal.md) | Runs in Temporal: whole or step by step, what it sees, what happens after a failure |
+#% endif
 | [adapters.md](adapters.md) | Every queue, event bus{% if p.rag %}, vector store, file storage, embedding{% endif %} and model provider: when to use it and what it needs |
 #% if p.sandbox != "none"
 | [sandbox.md](sandbox.md) | Where agents run shell commands |
@@ -44,6 +48,7 @@ flowchart LR
 
 | Run it | |
 |---|---|
+| [choose-a-setup.md](choose-a-setup.md) | Which services, settings and profiles for development, one machine and many users |
 | [operations.md](operations.md) | Processes and roles, server settings, dry run, health, metrics, periodic jobs, updates |
 | [live-configuration.md](live-configuration.md) | Change settings{% if p.skills %} and skills{% endif %} without a restart, keep and undo the changes |
 #% if p.kubernetes
@@ -66,6 +71,7 @@ flowchart LR
 #% if p.mcp
 | [Add an MCP server](how-to/add-an-mcp-server.md) | Tools, resources, prompts and questions; configuration only |
 | [Connect accounts of users](how-to/connect-accounts-of-users.md) | OAuth, own keys or the company sign-in for MCP servers |
+| [Add a browser](how-to/add-a-browser.md) | For websites without an API, apart from the application |
 #% endif
 #% if p.a2a
 | [Add an agent from somewhere else](how-to/add-a-remote-agent.md) | Over A2A, as a tool |
@@ -91,6 +97,8 @@ flowchart LR
 |---|---|
 | [Add an approval rule](how-to/add-an-approval-rule.md) | What waits for the user |
 | [Add a guard](how-to/add-a-guard.md) | Refuse or change what goes in and comes out |
+| [Connect a guardrail service](how-to/connect-a-guardrail-service.md) | LiteLLM's guardrails, a safety model, or a service of your own |
+| [Decide where a rule belongs](how-to/place-a-rule.md) | Prompt, settings, tool or service, and how to ask Open Policy Agent |
 | [Add a way to sign in](how-to/add-a-sign-in.md) | API keys, identity provider, groups |
 #% if p.evals
 | [Add an evaluation](how-to/add-an-evaluation.md) | Real questions, checked before a release |
@@ -114,6 +122,10 @@ flowchart LR
 | [Back up and restore](how-to/back-up-and-restore.md) | What to save, in which order, and what to look at afterwards |
 | [Change the encryption key](how-to/change-the-encryption-key.md) | Without a stop |
 | [Keep keys in a KMS or a database](how-to/keep-keys-in-a-kms.md) | The application makes them, a KMS locks them |
+| [Mask names and addresses](how-to/mask-names.md) | With Presidio, before an external model sees them |
+#% if p.rag
+| [Encrypt passages](how-to/encrypt-passages.md) | Text of documents in the vector store, and what that costs |
+#% endif
 
 **Extend the code**
 

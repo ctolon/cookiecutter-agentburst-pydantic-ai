@@ -1,7 +1,7 @@
 #% set p = cookiecutter
 # Add a memory
 
-Five kinds are there and only need to be switched on. The sixth is one you write. How they differ: [memory.md](../memory.md#which-one).
+These are there and only need to be switched on. Any other is one you write. How they differ: [memory.md](../memory.md#which-one).
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,7 @@ flowchart LR
 | Memory | In the definition of the agent | In the settings |
 |---|---|---|
 | Notes about the user | `"tools": ["save_memory", "forget_memory"]` | `features.memory: true` |
+| How work ended, how a task is done | `"tools": ["save_episode", "save_procedure"]` | `agents.memory_kinds: [episode, procedure]` |
 | Files for each user | `"files": "persistent"` | |
 | A file in every answer | `"files": "persistent", "long_term_memory": true` | |
 | Earlier conversations | `"tools": ["search_conversations", "read_conversation"]` | `features.memory: true` |

@@ -7,6 +7,7 @@ import base64
 import hashlib
 import os
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 from agentburst.adapters.files import TEMPORARY, write_file
@@ -104,5 +105,16 @@ class AgentFolder:
             count = sum(len([f for f in files if not f.startswith(TEMPORARY)]) for _, _, files in os.walk(target))
             shutil.rmtree(target, ignore_errors=True)
             return max(count, 1 if path else 0)
+
+        return await asyncio.to_thread(remove)
+
+    async def purge(self, before: datetime) -> int:
+        """Files of users that nobody has changed since."""
+
+        def remove() -> int:
+            old = [f for f in (self._root / "user").rglob("*") if f.is_file() and f.stat().st_mtime < before.timestamp()]
+            for f in old:
+                f.unlink(missing_ok=True)
+            return len(old)
 
         return await asyncio.to_thread(remove)

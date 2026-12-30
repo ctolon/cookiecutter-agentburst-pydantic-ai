@@ -10,12 +10,12 @@ from typing import Any
 from agentburst.agent_runtime import commands
 from agentburst.agent_runtime.tools.base import Registry
 from agentburst.config.settings import HitlSettings, HitlTool
-from agentburst.domain.models import ASK_USER
+from agentburst.domain.models import ASK_USER, CLIENT
 
 SHELL = "run_command"  # the tool that runs commands in the sandbox
 CHANGES = frozenset({SHELL, "write_file", "edit_file", "create_directory"})  # tools of the harness that change something
 
-LASTING = frozenset({"save_memory"})  # changes nothing outside, but later conversations read it
+LASTING = frozenset({"save_memory", "save_episode", "save_procedure"})  # changes nothing outside, but later conversations read it
 
 
 def _kept(tool: str, args: Mapping[str, Any]) -> bool:
@@ -44,9 +44,13 @@ class Approvals:
     def rule(self, tool: str) -> HitlTool | None:
         return _find(self._s.tools, self._names(tool))
 
+    def waits(self, tool: str) -> bool:
+        """Whether the result comes from outside: from the user, or from the client that runs the tool."""
+        return tool == ASK_USER or (tool in self._tools and self._tools[tool].source == CLIENT)
+
     def terms(self, tool: str) -> tuple[list[str], int]:
         """How the user may decide, and for how many seconds."""
-        if tool == ASK_USER:
+        if self.waits(tool):
             return ["answer", "reject"], self._s.question_expires_in_seconds
         rule = self.rule(tool) or HitlTool()
         return [*rule.decisions], rule.expires_in_seconds
@@ -58,7 +62,7 @@ class Approvals:
 
         `own` is `approvals` of the agent, `exposed` whether the conversation has read text of strangers.
         """
-        if tool == ASK_USER:
+        if self.waits(tool):
             return True
         if not self._on:
             return False

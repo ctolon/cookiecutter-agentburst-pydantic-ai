@@ -14,6 +14,17 @@ ADAPTERS: dict[str, dict[str, str]] = {
         "mongodb": "keys.mongodb:MongoKeys",
         #% endif
     },
+    "audit": {
+        #% if cookiecutter.audit_copy == "s3" or cookiecutter.all_adapters
+        "s3": "audit.s3:S3Audit",
+        #% endif
+        #% if cookiecutter.audit_copy == "postgres" or cookiecutter.all_adapters
+        "postgres": "audit.postgres:PostgresAudit",
+        #% endif
+        #% if cookiecutter.audit_copy == "kafka" or cookiecutter.all_adapters
+        "kafka": "audit.kafka:KafkaAudit",
+        #% endif
+    },
     "queue": {
         #% if cookiecutter.queue == "nats" or cookiecutter.all_adapters
         "nats": "queue.nats:NatsQueue",
@@ -124,7 +135,7 @@ ADAPTERS: dict[str, dict[str, str]] = {
 
 def load(port: str, backend: str) -> Any:
     if backend not in ADAPTERS[port]:
-        raise RuntimeError(f"{port} backend '{backend}' is not part of this project; there is: {', '.join(ADAPTERS[port])}")
+        raise RuntimeError(f"{port} backend '{backend}' is not part of this project; there is: {', '.join(ADAPTERS[port]) or 'none'}")
     module, _, name = ADAPTERS[port][backend].partition(":")
     with needs(f"{port} backend '{backend}'", backend):
         return getattr(import_module(f"agentburst.adapters.{module}"), name)

@@ -55,6 +55,36 @@ A tool registered with `writes=True` asks the user first and sends its call thro
 {{ "" }}
 In the web application, `web/src/lib/tools.ts` gives a tool a name and labels for its arguments.
 #% endif
+{{ "" }}
+## Tools that your client runs
+
+Some tools only work where the user is: open a map, read the position of a phone, fill in a form on the page. Describe them in the settings, and give them to agents by name like any other tool:
+
+```yaml
+client_tools:
+  locate:
+    description: Where the user is now. Ask only when the answer depends on it.
+    parameters: { type: object, properties: { exact: { type: boolean } } }
+```
+
+```mermaid
+sequenceDiagram
+  participant C as Your client
+  participant S as Server
+  participant M as Model
+  C->>S: "Is there a pharmacy near me?"
+  S->>M: request
+  M-->>S: call locate
+  S-->>C: run.interrupted, approval with tool "locate" and its args
+  Note over C: runs it
+  C->>S: resume: { type: answer, message: "52.5, 13.4" }
+  S->>M: goes on with the result
+```
+
+- The run waits as it does for a question to the user: the approval has `answer` and `reject` in `allowed_decisions`, and expires after `hitl.question_expires_in_seconds`. One-off conversations have no such tools, because they cannot wait.
+- The descriptions come from you and not with each request. A client that could describe tools could write into the prompt.
+- The server does not run the tool and cannot check its result. If users could gain something by sending a false one, use a tool on the server. If it can hold text of strangers, such as a page, add `client/*` to `hitl.untrusted`.
+- Your client has to know the tools. {% if p.web %}The web application here shows such a call with only a button to refuse it, so add yours to `web/src/components/approval.tsx`. {% endif %}{% if p.a2a or p.mcp_server %}Do not give them to agents that others reach over A2A or MCP: nobody there would run them.{% endif %}
 #% if p.a2a
 {{ "" }}
 ## Other agents

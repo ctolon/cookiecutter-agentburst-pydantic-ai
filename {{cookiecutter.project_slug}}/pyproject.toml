@@ -52,7 +52,7 @@ sqlite = [{% if cookiecutter.rag %}"sqlite-vec>=0.1.9", {% endif %}"aiosqlite>=0
 #% if "nats" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
 nats = ["nats-py>=2.17"]
 #% endif
-#% if "kafka" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
+#% if "kafka" in [cookiecutter.queue, cookiecutter.event_bus, cookiecutter.audit_copy] or cookiecutter.all_adapters
 kafka = ["aiokafka>=0.15"]
 #% endif
 #% if "rabbitmq" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
@@ -100,7 +100,7 @@ mongodb = ["pymongo>=4.20,<5"]
 #% if cookiecutter.rag and (cookiecutter.vector_store == "pinecone" or cookiecutter.all_adapters)
 pinecone = ["pinecone>=9,<10"] # the emulator does not understand later clients
 #% endif
-#% if cookiecutter.skills or cookiecutter.rag
+#% if cookiecutter.skills or cookiecutter.rag or cookiecutter.audit_copy == "s3" or cookiecutter.all_adapters
 s3 = ["boto3>=1.40"]
 #% endif
 #% if cookiecutter.rag and (cookiecutter.file_storage == "gcs" or cookiecutter.all_adapters)
@@ -216,7 +216,7 @@ select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "S", "RUF", "C4", "PIE", "SIM"
 ignore = ["B008", "RUF001", "RUF002", "RUF003", "E501", "S105", "S106"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "ASYNC"]
-#% if cookiecutter.sandbox in ["docker", "pod", "opensandbox", "openshell", "kubernetes", "microvm", "microsandbox", "all"]
+#% if cookiecutter.sandbox != "none"
 "src/agentburst/agent_runtime/sandbox/shell.py" = ["ASYNC109"]
 #% endif
 

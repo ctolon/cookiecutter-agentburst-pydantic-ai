@@ -74,6 +74,7 @@ Or put a `data:` URL in place of the id. The body then has to fit into `api.max_
 | `/v1/agents/…` | `images` of a message: ids or `data:` URLs |
 #% if p.openai_api
 | `/v1/chat/completions` | `{"type": "image_url", "image_url": {"url": "data:image/png;base64,…"}}`; an id works as `url` too |
+| `/v1/responses` | `{"type": "input_image", "image_url": "data:image/png;base64,…"}` |
 #% endif
 #% if p.ag_ui
 | AG-UI | An `image` part whose source is of type `data` |

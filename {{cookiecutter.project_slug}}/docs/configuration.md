@@ -9,10 +9,13 @@ flowchart LR
   dotenv[.env in the working folder] --> wins
   secrets[File in AGENTBURST_SECRETS] --> wins
   config[File in AGENTBURST_CONFIG<br/>deploy/config.yaml] --> wins
+  profiles[Profiles in AGENTBURST_PROFILES] --> wins
   default[Default in settings.py] --> wins[Settings]
 ```
 
 The first source that has a value wins, from top to bottom. Both files may be YAML or JSON and have the same form; keep what is secret in the second one, or name references in the first.
+
+Profiles are ready sets of settings below your own files: [choose-a-setup.md](choose-a-setup.md#profiles).
 
 - The setting `a.b.c` is the environment variable `A__B__C`. Lists and maps are written as JSON: `API__SERVE='["agents","conversations"]'`.
 - In Compose, `deploy/config.yaml` is mounted into the containers and `app.env` holds the environment variables. The file `.env` belongs to Compose itself: services, ports, passwords.

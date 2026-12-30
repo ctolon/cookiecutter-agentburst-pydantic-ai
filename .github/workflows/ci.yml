@@ -1,0 +1,30 @@
+# Creates projects with different answers and runs the checks of each. A change to the template that breaks one
+# combination of options shows here and not in somebody's new project.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request: {}
+  schedule: [{ cron: "0 4 * * 1" }] # new versions of packages break projects too
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uvx --with cookiecutter pytest -q tests/test_upgrade.py
+  project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [defaults, minimal, openshell, microsandbox, modal, everything, renamed, aws, azure, google, no_knowledge, temporal, own_models, qdrant]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uvx --with cookiecutter --with pyyaml pytest -q tests/test_template.py -k "${{ matrix.project }}"

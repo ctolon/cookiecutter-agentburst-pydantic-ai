@@ -6,7 +6,11 @@ from typing import Any
 from daytona import AsyncDaytona, CreateSandboxFromImageParams, CreateSandboxFromSnapshotParams, DaytonaConfig
 from pydantic_ai_harness.daytona_sandbox import DaytonaSandbox, DaytonaSandboxBackend
 
+from agentburst.agent_runtime.sandbox.shell import Capped
 from agentburst.config.settings import SandboxSettings
+
+
+class Machine(Capped, DaytonaSandboxBackend): ...
 
 
 class DaytonaSandboxes:
@@ -29,7 +33,7 @@ class DaytonaSandboxes:
         params = CreateSandboxFromImageParams(image=image, **common) if image else CreateSandboxFromSnapshotParams(**common)
         sandbox = await self._client.create(params)
         await sandbox.process.exec("mkdir -p /workspace || sudo install -d -m 1777 /workspace")
-        return DaytonaSandboxBackend(sandbox=sandbox, client=self._client, working_dir="/workspace")
+        return Machine(sandbox=sandbox, client=self._client, working_dir="/workspace")
 
     async def close(self, machine: Any) -> None:
         await DaytonaSandbox(client=self._client).destroy(machine.ref)

@@ -16,7 +16,7 @@ from pydantic_ai.capabilities import AbstractCapability, CompactionThreshold, To
 #% if cookiecutter.code_interpreter in ["javascript", "both"]
 from pydantic_ai.capabilities import Toolset
 #% endif
-from pydantic_ai.messages import ModelResponse, TextContent, UserPromptPart
+from pydantic_ai.messages import ModelResponse, TextContent, ToolReturnPart, UserPromptPart
 from pydantic_ai.models import Model
 from pydantic_ai.output import ToolOutput
 #% if cookiecutter.skills
@@ -38,7 +38,11 @@ from agentburst.agent_runtime import trace
 from agentburst.agent_runtime.commands import refusal
 from agentburst.agent_runtime.sandbox.base import with_headers
 #% endif
+#% if cookiecutter.code_interpreter in ["python", "both"]
+from agentburst.agent_runtime.approvals import LASTING, Approvals
+#% else
 from agentburst.agent_runtime.approvals import Approvals
+#% endif
 from agentburst.agent_runtime.config import AgentConfig
 from agentburst.agent_runtime.context import KNOWLEDGE, NOTES, ContextBuilder, Wanted
 from agentburst.agent_runtime.guardrails import guardrails
@@ -128,6 +132,21 @@ class AskFirst(AbstractCapability[Any]):
         if self._approvals.exposes(call.tool_name) or (call.tool_name == CODE and self._reads_strangers):
             await ctx.deps.run.exposure.note()  # before it does; subagents share the note
         return await handler(args)
+
+
+@dataclass
+class Budgets(ToolBudgets[Any]):
+    """Goes on counting when an answer is taken up again, after an approval, a lost process or a step of its own."""
+
+    async def wrap_tool_execute(self, ctx: Any, *, call: Any, tool_def: Any, args: Any, handler: Any) -> Any:
+        spent = self._spent(ctx)
+        if not spent.calls:
+            for m in reversed(ctx.messages):
+                if not isinstance(m, ModelResponse):
+                    if any(isinstance(p, UserPromptPart) for p in m.parts):
+                        break
+                    spent.calls.update(p.tool_name for p in m.parts if isinstance(p, ToolReturnPart))
+        return await super().wrap_tool_execute(ctx, call=call, tool_def=tool_def, args=args, handler=handler)
 
 
 class StopLoops(AbstractCapability[Any]):
@@ -291,6 +310,13 @@ class Harness:
             self._instructions.check(text)
         if no := self.approvals.refused(c.approvals):
             raise ValidationFailed(no)
+        #% if cookiecutter.code_interpreter in ["python", "both"]
+        if c.delegation_scripts:
+            # A script starts them again after a crash, and nobody can be asked in the middle of it.
+            theirs = {t for s in c.subagents for t in s.tools} | (set(c.tools) if c.general_purpose_subagent else set())
+            if no_good := sorted(t for t in theirs if self.approvals.asks(t, own=c.approvals, exposed=True) or self.tools[t].writes or t in LASTING):
+                raise ValidationFailed(f"with delegation_scripts, subagents cannot have tools that write or ask: {', '.join(no_good)}")
+        #% endif
         names = ["assistant", *(s.name for s in c.subagents), *["general-purpose"] * c.general_purpose_subagent]
         if len(set(names)) != len(names):
             raise ValidationFailed("subagent names must be unique and not 'assistant'")
@@ -342,7 +368,7 @@ class Harness:
             AskFirst(asks, workspace, ephemeral, self.approvals, reads_strangers(c, self.approvals)),
             StopLoops(c.max_same_calls),
             WrapUpAtLimits(),
-            ToolBudgets(total=c.max_tool_calls, per_tool=budget),
+            Budgets(total=c.max_tool_calls, per_tool=budget),
             *self._context(c, model),
         ]
         reading = {n for n, t in self.tools.items() if not t.writes}
