@@ -90,7 +90,7 @@ export function PastTrace({ area, runId }: { area: Area; runId: string }) {
       <summary className="inline-flex min-h-8 items-center text-sm font-medium text-brand underline underline-offset-4">Steps of this answer</summary>
       <div className="mt-2">
         {run.isError ? <Failure error={run.error} retry={() => run.refetch()} /> : !run.data ? <Skeleton rows={3} /> : run.data.trace.length ? <Trace steps={run.data.trace} /> : (
-          <p className="text-muted">Nothing was recorded. Steps are kept for a while, and only when the feature “playground” is on.</p>
+          <p className="text-muted">Nothing was recorded. Steps are kept for a while, and only when the feature “debug” or “playground” is on.</p>
         )}
       </div>
     </details>

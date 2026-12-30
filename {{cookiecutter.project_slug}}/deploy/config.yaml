@@ -5,7 +5,11 @@
 
 features:
   hitl: true # tools that change something ask the user first
-  memory: true # the tool save_memory and /v1/memories
+  memory: true # notes about the user, and the search in their earlier conversations, see docs/memory.md
+#% if p.rag
+  semantic_recall: false # true: earlier conversations are also found by meaning, with the model under `embedding`
+#% endif
+  debug: false # true: users may see the reasoning, tool calls and results of their own runs, for demos
 #% if p.rag
   rag: true
 #% endif
@@ -120,6 +124,14 @@ embedding:
 #% if p.embedding_provider == "hash"
   provider: hash # for development: it matches words, not meaning
   dimensions: 256
+# embedding: # a vLLM server or any other service with OpenAI's API, outside or on this machine
+#   provider: openai_compatible
+#   model: Qwen/Qwen3-Embedding-4B
+#   base_url: https://embeddings.example.com/v1 # on this machine: http://host.docker.internal:8001/v1
+#   api_key: env:EMBEDDING_API_KEY
+#   dimensions: 1024 # a change needs a new vector.collection
+#   send_dimensions: true # start vLLM with --hf-overrides '{"is_matryoshka": true}'
+#   external: true # false when it runs inside your organisation: then nothing is masked
 #% else
   provider: {{ p.embedding_provider }}
 #% if p.embedding_provider == "ollama"
@@ -213,6 +225,9 @@ knowledge:
 #% endif
 {{ "" }}
 # agents: # what all agents share, see docs/harness.md
+#   timezone: Europe/Istanbul # where the users are: decides what "today" and "yesterday" are
+#   refuse_in_notes: [secrets, personal_data, amounts] # never kept as a note, whatever the model decides
+#   recall_results: 5 # how many earlier exchanges a search gives the agent at most
 #   variables: { company: Example Ltd } # for prompts such as {% raw %}{{ company }}{% endraw %}
 #   snippets: { tone: Answer briefly. } # for {% raw %}{% include "tone" %}{% endraw %}
 #   forward_headers: [x-tenant-id] # headers of the client that your own tools may read

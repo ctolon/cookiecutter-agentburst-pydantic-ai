@@ -362,10 +362,8 @@ class PydanticAgentRuntime:
             trace.report.set(events.put_nowait)
             if guard:
                 guard.report = events.put_nowait
-            #% if cookiecutter.playground
-            if self._s.features.playground:
+            if {% if cookiecutter.playground %}self._s.features.playground or {% endif %}self._s.features.debug:
                 trace.current.set(events.put_nowait)
-            #% endif
             current_place.set(Place(run.thread_id, run.id))
             if not resume and not (saved and decisions):
                 for i, m in enumerate(run.input):

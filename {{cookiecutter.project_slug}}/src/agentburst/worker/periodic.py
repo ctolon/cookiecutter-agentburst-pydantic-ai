@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -14,6 +15,9 @@ from croniter import croniter
 
 from agentburst.bootstrap import Container
 from agentburst.domain.models import now
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,13 @@ def periodic(c: Container) -> list[Periodic]:
             await uow.commit()
         await c.images.cleanup()
 
+    async def index() -> None:
+        try:
+            if c.recall:
+                await c.recall.index()
+        except Exception as e:  # the next round tries again; until then these answers are found by words
+            log.warning("finished answers could not be embedded: %s", type(e).__name__)
+
     async def retention() -> None:
         days = c.settings.retention.conversation_days
         while days and await c.threads.purge(now() - timedelta(days=days)):
@@ -59,6 +70,7 @@ def periodic(c: Container) -> list[Periodic]:
         Periodic("schedules", c.schedules.start_due, 5),
         #% endif
         *([Periodic("conversation_messages", c.messages.deliver_all, 5)] if c.settings.features.conversation_messages else []),
+        *([Periodic("conversation_vectors", index, 15)] if c.recall else []),
         Periodic("retention", retention, 3600),
         Periodic("cleanup", cleanup, 3600),
     ]

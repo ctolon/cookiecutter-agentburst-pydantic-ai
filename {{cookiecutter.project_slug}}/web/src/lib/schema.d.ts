@@ -1865,6 +1865,11 @@ export interface components {
             transcription: boolean;
             /** Speech */
             speech: boolean;
+            /**
+             * Debug
+             * @description The user may see the steps of a run, as `trace.*` events
+             */
+            debug: boolean;
         };
         /**
          * ChatCompletion

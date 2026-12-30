@@ -309,6 +309,9 @@ async def test_earlier_conversations_are_found_again(api: Client, user: str) -> 
     await api.ask(h, "Something about lamps", agent["slug"])
     found = await api.ask(h, "recall bicycles", agent["slug"])
     assert "flat tyre" in found["output"] and first["thread_id"] in found["output"] and "lamps" not in found["output"]
+    newest = (await api.ask(h, 'use search_conversations {"query": ""}', agent["slug"]))["output"]
+    said = [x["user"] for x in json.loads(newest)]
+    assert said[-2:] == ["Something about lamps", "The blue bicycle has a flat tyre"]
     read = await api.ask(h, f"use read_conversation {first['thread_id']}", agent["slug"])
     assert "flat tyre" in read["output"]
     other = api.as_(f"{user}-other")

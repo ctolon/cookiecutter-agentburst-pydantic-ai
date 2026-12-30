@@ -325,6 +325,7 @@ class Capabilities(BaseModel):
     max_image_mb: float
     transcription: bool
     speech: bool
+    debug: bool = Field(description="The user may see the steps of a run, as `trace.*` events")
 
 
 class AgentOut(BaseModel):

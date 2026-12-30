@@ -16,6 +16,8 @@ import { Composer, type Draft } from "./composer";
 import { PastTrace, Trace } from "./trace";
 import { Button, Dialog, Failure, IconButton, Notice, Select, Skeleton, TextArea } from "./ui";
 
+import { useDebug } from "@/lib/debug";
+
 const EXAMPLES = ["Hello world!", 'Send ada@example.com the message "The meeting is at three"', "Remember that I prefer short answers"];
 
 const ENDED: Record<string, string> = {
@@ -27,6 +29,8 @@ const ENDED: Record<string, string> = {
 /** `tried`: staff try this assistant and see how it gets to its answers. */
 export function Chat({ threadId, tried }: { threadId?: string; tried?: Pick<Agent, "id" | "name"> }) {
   const area: Area = tried ? "staff" : "user";
+  const debug = useDebug(area).on;
+  const steps = !!tried || debug;
   const Main = tried ? "div" : "main"; // the administration has its own
   const home = tried ? `/admin/assistants/${tried.id}/try` : "/chat";
   const router = useRouter();
@@ -181,7 +185,7 @@ export function Chat({ threadId, tried }: { threadId?: string; tried?: Pick<Agen
               <article key={m.id ?? i} aria-label="Assistant">
                 <Answer text={m.content} />
                 {last && run?.sources.length ? <Sources sources={run.sources} /> : null}
-                {last && run && tried ? <PastTrace area={area} runId={run.id} /> : null}
+                {last && run && steps ? <PastTrace area={area} runId={run.id} /> : null}
                 {last ? <div className="mt-2 -ml-2 flex flex-wrap items-center empty:hidden"><ReadAloud area={area} text={m.content} />{run?.status === "succeeded" && !tried ? <Rate runId={run.id} /> : null}</div> : null}
               </article>
             );
@@ -189,13 +193,13 @@ export function Chat({ threadId, tried }: { threadId?: string; tried?: Pick<Agen
           {question && (live || asked) ? <Mine area={area} {...question} /> : null}
           {live || asked ? (
             <article aria-label="Assistant" aria-busy={working} className="space-y-4">
-              {live?.trace.length ? <Trace steps={live.trace} working={isWorking(live.status)} /> : live ? <Steps live={live} /> : null}
+              {live && steps && live.trace.length ? <Trace steps={live.trace} working={isWorking(live.status)} /> : live ? <Steps live={live} /> : null}
               {live?.text ? <Answer text={live.text} /> : null}
               {working ? <p role="status" className="flex items-center gap-2 text-muted"><span className="animate-caret inline-block h-4 w-2 rounded-sm bg-brand" aria-hidden />{live?.text ? <span className="sr-only">Writing the answer</span> : "Preparing the answer"}</p> : null}
               {live?.approvals.length ? <Approvals key={live.approvals.map((a) => a.id).join()} approvals={live.approvals} onDecide={decide} busy={deciding} /> : null}
             </article>
           ) : null}
-          {ended && tried ? <PastTrace area={area} runId={latest.id} /> : null}
+          {ended && steps ? <PastTrace area={area} runId={latest.id} /> : null}
           {ended ? <Notice tone={latest.status === "failed" ? "bad" : "warn"}>{ended}</Notice> : null}
           {problem ? <Failure error={problem} retry={live && isWorking(live.status) ? () => { setProblem(null); void watch(live); } : undefined} /> : null}
         </div>

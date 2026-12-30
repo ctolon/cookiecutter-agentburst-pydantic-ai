@@ -14,7 +14,7 @@ Without any installation: `make dev` starts everything in one process with the p
 
 ## Playground
 
-`features.playground` is off by default. When it is on, runs also produce `trace.*` events, which contain prompts and results in full. They pass through the event bus encrypted, and only keys with the scope `agents:write` or `admin` receive them. Switch it off again in production, or serve it from an internal API process only.
+`features.playground` is off by default. When it is on, runs also produce `trace.*` events, which contain prompts and results in full. They pass through the event bus encrypted, and only keys with the scope `agents:write` or `admin` receive them. With `features.debug` users receive those of their own runs as well, and the web chat shows them behind a switch: for demos, not for production. Switch it off again in production, or serve it from an internal API process only.
 
 - **Sign in** with a method that is on. With an API key you can act as any user.
 - **Conversations** are on the left. Each one is a thread of that user in the database; a new one begins with its first message.

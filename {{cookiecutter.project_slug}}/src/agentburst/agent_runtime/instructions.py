@@ -8,7 +8,8 @@ belongs in a context source instead.
 from __future__ import annotations
 
 from collections import OrderedDict
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from jinja2 import DictLoader, StrictUndefined, Template, TemplateError, meta
 from jinja2.sandbox import ImmutableSandboxedEnvironment
@@ -57,4 +58,4 @@ class Instructions:
             while len(self._compiled) > 256:
                 self._compiled.popitem(last=False)
         # Only the date and not the time: providers cache the start of a request while it stays the same.
-        return self._compiled[text].render({**self._s.variables, "date": datetime.now(UTC).date().isoformat(), "user_id": user_id})
+        return self._compiled[text].render({**self._s.variables, "date": datetime.now(ZoneInfo(self._s.timezone)).date().isoformat(), "user_id": user_id})

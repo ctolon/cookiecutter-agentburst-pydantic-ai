@@ -5314,6 +5314,11 @@
      "speech": {
       "type": "boolean",
       "title": "Speech"
+     },
+     "debug": {
+      "type": "boolean",
+      "title": "Debug",
+      "description": "The user may see the steps of a run, as `trace.*` events"
      }
     },
     "type": "object",
@@ -5322,7 +5327,8 @@
      "image_types",
      "max_image_mb",
      "transcription",
-     "speech"
+     "speech",
+     "debug"
     ],
     "title": "Capabilities"
    },

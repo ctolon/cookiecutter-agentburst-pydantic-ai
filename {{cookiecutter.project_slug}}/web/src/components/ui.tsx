@@ -210,3 +210,13 @@ export function PageTitle({ title, action, children }: { title: string; action?:
     </header>
   );
 }
+
+/** On or off, at once. */
+export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium hover:bg-hover">
+      {label}
+      <span aria-hidden className={cx("relative h-5 w-9 rounded-full transition-colors duration-150", on ? "bg-brand" : "bg-control")}><span className={cx("absolute top-0.5 left-0.5 size-4 rounded-full bg-bg transition-transform duration-150", on && "translate-x-4")} /></span>
+    </button>
+  );
+}

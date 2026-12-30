@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  allowedDevOrigins: ["127.0.0.1"], // besides localhost, for `npm run dev` only
   output: "standalone",
   outputFileTracingRoot: __dirname,
   turbopack: { root: __dirname },

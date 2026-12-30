@@ -1,7 +1,7 @@
 """What happens inside a run, for the playground and `agentburst-admin chat`: `trace.*` events.
 
-They carry prompts, arguments and results in full, so they exist only with features.playground, and only operators receive
-them. Everything else about a run is in the ordinary events.
+They carry prompts, arguments and results in full, so they exist only with features.playground, for operators, or with
+features.debug, for the user whose run it is. Everything else about a run is in the ordinary events.
 """
 
 from __future__ import annotations

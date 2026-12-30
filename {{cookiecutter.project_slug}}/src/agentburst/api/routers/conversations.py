@@ -39,7 +39,7 @@ async def capabilities(c: C, p: Chat) -> dict[str, Any]:
     s = c.settings
     return {
         "images": s.features.images, "image_types": list(KINDS), "max_image_mb": s.images.max_mb,
-        "transcription": s.features.speech and c.speech.listens, "speech": s.features.speech and c.speech.speaks,
+        "transcription": s.features.speech and c.speech.listens, "speech": s.features.speech and c.speech.speaks, "debug": s.features.debug,
     }  # fmt: skip
 
 

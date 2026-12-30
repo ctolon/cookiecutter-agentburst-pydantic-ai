@@ -6,6 +6,16 @@ app.env
 .pytest_cache/
 .ruff_cache/
 .import_linter_cache/
-data/
+/data/
+
+# SQLite
+*.db
+*.db-*
+*.db.checkpoints*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
 deploy/secrets/*
 !deploy/secrets/.gitkeep

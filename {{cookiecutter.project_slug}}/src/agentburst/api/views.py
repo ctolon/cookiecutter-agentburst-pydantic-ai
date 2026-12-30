@@ -43,9 +43,9 @@ _open_streams: Counter[tuple[str, str | None]] = Counter()
 
 def stream_run(c: Container, p: Principal, run_id: str, after: str | None = None) -> EventSourceResponse:
     async def events() -> AsyncIterator[ServerSentEvent]:
-        operator = p.has(Scope.AGENTS_WRITE)
+        sees_steps = p.has(Scope.AGENTS_WRITE) or c.settings.features.debug
         async for e in c.runs.events(p, run_id, after):
-            if e.type.startswith("trace.") and not operator:
+            if e.type.startswith("trace.") and not sees_steps:
                 continue
             data = json.dumps({"run_id": run_id, **e.data}, ensure_ascii=False, default=str)
             yield ServerSentEvent(data, event=e.type, id=e.id or None)

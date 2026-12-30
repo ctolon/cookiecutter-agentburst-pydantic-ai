@@ -67,6 +67,18 @@ async def test_users_do_not(open_house: Client, user: str) -> None:
     assert of(events, "tool.completed") and not [name for name, _, _ in events if name.startswith("trace.")]
 
 
+async def test_with_debug_users_see_the_steps_of_their_own_runs(make_settings: Any) -> None:
+    async with running(make_settings(features={"debug": True})) as api:
+        events = await told(api, api.as_("ada"), "think: hello world Ada")
+        assert of(events, "trace.reasoning") and of(events, "trace.call") and of(events, "trace.result")
+        run = of(events, "run.started")[0]["run_id"]
+        url = f"/v1/runs/{run}/events"
+        assert "trace.result" in (await api.http.get(url, headers=api.as_("ada"))).text
+        assert (await api.http.get(url, headers=api.as_("bob"))).status_code == 404
+        assert (await api.http.get("/v1/capabilities", headers=api.as_("ada"))).json()["debug"]
+        assert (await api.http.get("/playground")).status_code == 404
+
+
 async def test_it_is_off_by_default(api: Client, user: str) -> None:
     assert (await api.http.get("/playground")).status_code == 404
     events = await told(api, {**api.admin, "X-User-Id": user}, "think: hello world Ada")

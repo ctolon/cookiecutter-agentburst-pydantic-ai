@@ -12,6 +12,7 @@ import os
 from functools import lru_cache
 from string import Formatter
 from typing import Any, Self, get_args, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
@@ -29,6 +30,9 @@ class Features(BaseModel):
     hitl: bool = Field(default=True, description="Tools that change something ask the user first")
     #% if cookiecutter.rag
     rag: bool = Field(default=True, description="Knowledge bases: upload, indexing, `search_knowledge`")
+    #% endif
+    #% if cookiecutter.rag
+    semantic_recall: bool = Field(default=False, description="`search_conversations` also finds what means the same, with the model under `embedding`")
     #% endif
     memory: bool = Field(default=True, description="The tools save_memory, forget_memory, search_conversations and read_conversation, and /v1/memories")
     #% if cookiecutter.openai_api
@@ -61,6 +65,7 @@ class Features(BaseModel):
     langfuse: bool = Field(default=False, description="Traces and feedback scores in Langfuse")
     #% endif
     rate_limit: bool = Field(default=True, description="The limits in `rate_limit`")
+    debug: bool = Field(default=False, description="Users may see the reasoning, tool calls and results of their own runs: they get `trace.*` events, which also hold the prompt. For demos and development")
     #% if cookiecutter.playground
     playground: bool = Field(default=False, description="/playground: a page to try agents and see every step. Operators then get `trace.*` events, which hold prompts and results in full")
     #% endif
@@ -589,12 +594,31 @@ class AgentSettings(BaseModel):
     #% endif
     forward_headers: list[str] = Field(default=[], description="Headers of the client that your own tools find in ctx.client_headers")
     max_memories: int = Field(default=100, ge=1, description="Notes that `save_memory` keeps for each user")
+    refuse_in_notes: list[Literal["secrets", "personal_data", "amounts"]] = Field(
+        default=["secrets", "personal_data"], description="What `save_memory` refuses, whatever the model decides: passwords and keys, numbers and addresses that name a person, amounts of money"
+    )
+    timezone: str = Field(default="UTC", description="Where the users are, such as Europe/Istanbul: decides what `date` in a prompt is, and which day an earlier conversation belongs to")
     max_message_hops: int = Field(default=4, ge=1, description="How many messages in a row conversations may cause among themselves, with features.conversation_messages")
+    recall_results: int = Field(default=5, ge=1, le=50, description="How many earlier exchanges `search_conversations` returns at most")
+    #% if cookiecutter.rag
+    recall_min_score: float = Field(
+        default=0.3, ge=-1, le=1, description="With features.semantic_recall: how alike (cosine) an earlier answer has to be. The right value depends on the embedding model"
+    )
+    #% endif
     recall_runs: int = Field(default=300, ge=0, le=2000, description="How many of the user's newest answers `search_conversations` looks through")
     #% if cookiecutter.schedules
     max_schedules: int = Field(default=20, ge=1, description="Schedules of each user")
     #% endif
     seed: dict[str, Any] = Field(default={}, description="Fields of the first agent that `agentburst-admin seed` sets differently")
+
+    @field_validator("timezone")
+    @classmethod
+    def _known(cls, name: str) -> str:
+        try:
+            ZoneInfo(name)
+        except (ValueError, OSError, KeyError):
+            raise ValueError(f"unknown time zone '{name}'") from None
+        return name
 
     @field_validator("summary_prompt")
     @classmethod
@@ -1293,7 +1317,7 @@ def check_production(s: Settings, *, single_process: bool = False) -> None:
         problems.append("in-memory vector store and storage do not work across processes")
     if f.rag and not s.vector.tls_verify:
         problems.append("vector.tls_verify is off, so the certificate of the vector store is not checked; name its authority in tls.ca_file")
-    if f.rag and s.embedding.provider == "hash":
+    if (f.rag or (f.memory and f.semantic_recall)) and s.embedding.provider == "hash":
         problems.append("the hash embedding is for development only")
     #% endif
     if not single_process and f.live_config and s.live_config.backend == "memory":

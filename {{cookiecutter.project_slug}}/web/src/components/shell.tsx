@@ -8,7 +8,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { api, call } from "@/lib/api";
 import { when } from "@/lib/format";
 import type { Page, Thread } from "@/lib/types";
-import { Button, Confirm, Dialog, Failure, IconButton, Input, Skeleton, ThemeButton } from "./ui";
+import { setDebug, useDebug } from "@/lib/debug";
+import { Button, Confirm, Dialog, Failure, IconButton, Input, Skeleton, Switch, ThemeButton } from "./ui";
 
 export function useLogout(url: string) {
   const client = useQueryClient();
@@ -23,6 +24,7 @@ export function useLogout(url: string) {
 
 export function UserShell({ name, children }: { name: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const debug = useDebug();
   const path = usePathname();
   const [shownAt, setShownAt] = useState(path);
   if (shownAt !== path) { // navigating closes the drawer
@@ -34,10 +36,11 @@ export function UserShell({ name, children }: { name: string; children: ReactNod
       <aside className="hidden w-72 shrink-0 border-r bg-panel md:block"><Sidebar name={name} /></aside>
       <Dialog open={open} onClose={() => setOpen(false)} title="Conversations" side><Sidebar name={name} /></Dialog>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-1 border-b px-2 py-1 md:hidden">
-          <IconButton label="Open conversations" onClick={() => setOpen(true)}><Menu /></IconButton>
-          <span className="flex-1 truncate font-bold">__PROJECT_NAME__</span>
-          <Link href="/chat" aria-label="New chat" className="inline-grid size-10 place-items-center rounded-lg text-muted hover:bg-hover"><MessageSquarePlus className="size-[18px]" aria-hidden /></Link>
+        <div className={`flex items-center gap-1 border-b px-2 py-1 md:border-0 md:px-4 md:pt-2 ${debug.possible ? "" : "md:hidden"}`}>
+          <IconButton label="Open conversations" className="md:hidden" onClick={() => setOpen(true)}><Menu /></IconButton>
+          <span className="flex-1 truncate font-bold"><span className="md:hidden">__PROJECT_NAME__</span></span>
+          {debug.possible ? <Switch label="Debug" on={debug.on} onChange={setDebug} /> : null}
+          <Link href="/chat" aria-label="New chat" className="inline-grid md:hidden size-10 place-items-center rounded-lg text-muted hover:bg-hover"><MessageSquarePlus className="size-[18px]" aria-hidden /></Link>
         </div>
         {children}
       </div>

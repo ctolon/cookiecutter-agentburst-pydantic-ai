@@ -17,6 +17,12 @@ export function Approvals({ approvals, onDecide, busy }: { approvals: Approval[]
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  // A second card may take the place of the first one: a click meant for that one must not answer this one.
+  const [fresh, setFresh] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setFresh(false), 500);
+    return () => clearTimeout(timer);
+  }, []);
   const decide = (id: string, type: Decision["type"], message?: string) => {
     const next = { ...chosen, [id]: { type, message } };
     setChosen(next);
@@ -51,7 +57,7 @@ export function Approvals({ approvals, onDecide, busy }: { approvals: Approval[]
                 <>
                   <p className="text-sm text-muted">Check the details. What you approve is done at once and cannot be undone here.</p>
                   <div className="flex flex-wrap gap-2">
-                    {a.allowed_decisions.includes("approve") ? <Button look="primary" aria-pressed={approvals.length > 1 ? chosen[a.id]?.type === "approve" : undefined} busy={busy && chosen[a.id]?.type === "approve"} disabled={busy} onClick={() => decide(a.id, "approve")} className="flex-1 aria-pressed:ring-2 aria-pressed:ring-brand aria-pressed:ring-offset-2 aria-pressed:ring-offset-raised">{d.approve}</Button> : null}
+                    {a.allowed_decisions.includes("approve") ? <Button look="primary" aria-pressed={approvals.length > 1 ? chosen[a.id]?.type === "approve" : undefined} busy={busy && chosen[a.id]?.type === "approve"} disabled={busy || fresh} onClick={() => decide(a.id, "approve")} className="flex-1 aria-pressed:ring-2 aria-pressed:ring-brand aria-pressed:ring-offset-2 aria-pressed:ring-offset-raised">{d.approve}</Button> : null}
                     <Button aria-pressed={approvals.length > 1 ? chosen[a.id]?.type === "reject" : undefined} busy={busy && chosen[a.id]?.type === "reject"} disabled={busy} onClick={() => decide(a.id, "reject")} className="aria-pressed:border-bad aria-pressed:bg-bad-bg">Reject</Button>
                   </div>
                 </>

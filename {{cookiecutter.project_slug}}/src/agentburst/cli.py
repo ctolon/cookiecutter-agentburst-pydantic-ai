@@ -48,7 +48,7 @@ SEED_EXTRAS: dict[str, Any] = {
 }
 
 
-def local(skills: bool = False) -> Settings:
+def local(skills: bool = False, mcp: bool = False) -> Settings:
     """Settings for commands that only need the database, so they work while a queue or vector store is down."""
     s = get_settings()
     memory = {
@@ -57,6 +57,8 @@ def local(skills: bool = False) -> Settings:
         if hasattr(s, name)
     }
     off = {n: False for n in ("mcp", "langfuse", "live_config", "mlflow") if hasattr(s.features, n)}
+    if mcp:
+        off.pop("mcp", None)
     #% if cookiecutter.skills
     if not skills:
         memory["skills"] = s.skills.model_copy(update={"sources": []})
@@ -151,7 +153,7 @@ async def seed() -> None:
     from agentburst.bootstrap import build
     from agentburst.domain.errors import Conflict
 
-    async with build(local(skills=True), single_process=True) as c:
+    async with build(local(skills=True, mcp=True), single_process=True) as c:
         tools = {t["name"] for t in c.runtime.tools()}
         try:
             agent, _ = await c.agents.create(
@@ -159,7 +161,7 @@ async def seed() -> None:
                 "assistant",
                 "Assistant",
                 "Answers questions and shows how tools and approvals work",
-                {**available(SEED_AGENT, tools), **SEED_EXTRAS, **get_settings().agents.seed},
+                available({**SEED_AGENT, **SEED_EXTRAS, **get_settings().agents.seed}, tools),
             )
             print(f"created agent {agent.slug} ({agent.id})")
         except Conflict:

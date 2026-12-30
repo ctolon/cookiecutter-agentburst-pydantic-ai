@@ -39,7 +39,7 @@ flowchart LR
 |---|---|---|
 | `ask_user` | | Asks the user a question, with suggestions if the model likes. The run waits for the answer, up to `hitl.question_expires_in_seconds`. Not in one-off conversations |
 | `save_memory`, `forget_memory` | `features.memory` | Remember a preference of the user in every later conversation, and forget it again |
-| `search_conversations`, `read_conversation` | `features.memory` | Find earlier conversations of the user and read one, see [harness.md](harness.md#memory) |
+| `search_conversations`, `read_conversation` | `features.memory` | Find earlier conversations of the user by words, by date or the newest, and read one, see [memory.md](memory.md#earlier-conversations) |
 | `list_conversations`, `send_to_conversation` | `features.conversation_messages` | See the user's other conversations and write to one, see [sessions.md](sessions.md#let-conversations-write-to-each-other) |
 #% if p.rag
 | `search_knowledge` | `features.rag` | Searches the `knowledge_base_ids` of the agent. The passages become the `sources` of the answer |
