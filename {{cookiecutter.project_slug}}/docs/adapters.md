@@ -131,8 +131,8 @@ A search returns `rerank.candidates` passages to the reranker when `rerank.url` 
 | Model | What happens to `dimensions` |
 |---|---|
 | `text-embedding-3-*`, at any provider | The model is asked for this length |
-| Google, Voyage, Titan V2 on Bedrock | The model is asked for this length; it accepts certain values |
-| Cohere, Titan V1 | One length. Write that one |
+| Google, Voyage, Titan V2 on Bedrock, Cohere's `embed-v4…` | The model is asked for this length; it accepts certain values |
+| Cohere's `embed-english-…` and `embed-multilingual-…`, Titan V1 | One length. Write that one |
 | Everything else, such as models on vLLM, LiteLLM or Ollama | Not asked, because many refuse the question. `send_dimensions: true` asks |
 
 A vector of another length stops indexing and searching with an error that names both numbers.
@@ -182,11 +182,11 @@ Checkpoints and the files of agents are in the database. `persistence.checkpoint
 | `provider` | Extra | Good to know |
 |---|---|---|
 | `openai` | | Uses the Responses API; `responses_api: false` for the older one |
-| `anthropic` | `anthropic` | `prompt_caching` is on |
+| `anthropic` | | `prompt_caching` is on |
 | `azure_openai` | | `base_url` is the endpoint, `model` the deployment, `api_version` |
 | `google_genai` | `google` | |
 | `bedrock` | `bedrock` | `region`; credentials from the usual AWS places |
-| `ollama` | `ollama` | Not masked, because it runs with you |
+| `ollama` | | Not masked, because it runs with you |
 | `vllm` | | `base_url` with `/v1`. Not masked. The server needs a tool parser that fits the model |
 | `litellm` | | `base_url` with `/v1`. Masked unless `external: false` |
 | `openai_compatible` | | Any other server with `/v1/chat/completions` |
@@ -253,6 +253,7 @@ A guard of `guardrails.models` is a chat model from [Models](#models) or a class
 
 - `rate_limit.backend`: `redis` counts for all processes together, `sqlite` for those of one machine, `memory` for each one.
 - Metrics are always there for Prometheus.{% if p.langfuse %} Langfuse gets traces with `features.langfuse`.{% endif %}{% if p.opentelemetry %} `telemetry.otlp_endpoint` sends OpenTelemetry traces.{% endif %} See [operations.md](operations.md#observability).
+- Names and addresses in texts are found by a Presidio analyzer, `names.url`: [how-to/mask-names.md](how-to/mask-names.md).
 - Secrets come from environment variables and files{% if p.vault or p.aws_secrets or p.azure_secrets or p.gcp_secrets %}, and from the stores in [configuration.md](configuration.md#references-to-secrets){% endif %}.
 
 #% if p.audit_copy != "none" or p.all_adapters
@@ -271,7 +272,7 @@ A guard of `guardrails.models` is a chat model from [Models](#models) or a class
 #% if p.audit_copy == "kafka" or p.all_adapters
 | `kafka` | A system that watches security already reads from there |
 #% endif
-
+{{ "" }}
 #% endif
 ## Encryption keys
 

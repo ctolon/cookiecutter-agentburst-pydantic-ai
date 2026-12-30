@@ -49,7 +49,7 @@ A group decides which [agents](add-an-agent.md){% if p.rag %} and [knowledge bas
 #% endif
 | `basic` | `auth.basic.users.<name>.groups` |
 | API key | `--group`; `*` means every group |
-| API key with `act_as` | `X-User-Groups: finance, sales`. Only groups that the key has itself count, so a gateway for everybody needs `--group '*'` |
+| API key with `act_as` | `X-User-Groups: finance, sales`. The key must have every group it names, otherwise the answer is 403. So a gateway for everybody needs `--group '*'` |
 
 #% if p.web
 The web application is such a gateway. It reads the groups from the token of the user and sends them:
@@ -69,7 +69,7 @@ With `act_as` and no `X-User-Groups`, the user is in no group. The scope `admin`
 
 ## Passwords
 
-For a test or a handful of people. `agentburst-admin hash-password` prints the hash for `auth.basic.users`. After `auth.basic.attempts` wrong passwords in 15 minutes, that name has to wait at that address.
+For a test or a handful of people. `agentburst-admin hash-password` prints the hash for `auth.basic.users`. After `auth.basic.attempts` wrong passwords in `auth.basic.attempts_minutes`, that name has to wait at that address.
 
 ## A method that does not exist yet
 

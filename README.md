@@ -9,7 +9,7 @@ uvx cookiecutter path/to/cookiecutter-agentburst-pydantic-ai
 cd agentburst && make up
 ```
 
-It needs `uv` and Docker. To try it without Docker use `make dev`: everything runs in one process and in memory, and is deleted at the end.
+It needs `uv` and Docker. To try it without Docker use `make dev`: everything runs in one process with a temporary PostgreSQL, and is deleted at the end.
 
 Press Enter at every question and you get a project that runs without any account: a scripted model, NATS and Milvus. Without questions:
 
@@ -91,6 +91,7 @@ What is not a question is in every project and set for each assistant: file perm
 | `opentelemetry`, `langfuse`, `mlflow` | no |
 | `playground` | **yes**: a page in the API and a terminal chat that show every step of an agent |
 | `kubernetes` | **yes**: plain manifests with kustomize, an Argo CD application, a migration job |
+| `app_uid` | **10001**: number of the user that the containers run as |
 | `evals`, `github_actions`, `pre_commit` | **yes** |
 | `code_review`, `openwiki` | no: [Open Code Review](https://github.com/alibaba/open-code-review) comments on pull requests, [OpenWiki](https://github.com/langchain-ai/openwiki) keeps a wiki and `AGENTS.md`. Both need a model of their own |
 
@@ -117,7 +118,7 @@ flowchart LR
   project[Your project<br/>with your code] --> merge
 ```
 
-It works on a branch, commits nothing, and marks lines that both sides have changed as a conflict. This needs the template to be a Git repository, and a project made from a committed state of it.
+It commits the result on a new branch. Lines that both sides have changed are marked as a conflict; then it stops before the commit, and you resolve them. This needs the template to be a Git repository, and a project made from a committed state of it.
 
 ## Changing the template
 

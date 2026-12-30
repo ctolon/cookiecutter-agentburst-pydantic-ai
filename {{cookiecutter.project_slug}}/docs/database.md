@@ -261,7 +261,7 @@ Indexes: `next_run_at` where `enabled`; `user_id`.
 
 #### checkpoints
 
-The conversation after every step of the agent, to go on after a crash or an approval. When a run has ended, only its last step is kept. Can be moved out with `persistence.checkpoints`.
+The conversation after every step of the agent, to go on after a crash or an approval. The newest run keeps all its steps until the next one ends; of older runs only the last step is kept. Can be moved out with `persistence.checkpoints`.
 
 | Column | Type | Empty | Meaning |
 |---|---|---|---|
@@ -426,7 +426,7 @@ The text of documents in pieces, for the search by words. Empty for knowledge ba
 | `knowledge_base_id` | text | no | The knowledge base, a row of `knowledge_bases`. |
 | `document_id` | text | no | The document → `documents.id`, deleted with it. |
 | `position` | integer | no | Place in the document. |
-| `source` | text | no | Heading or page, for people. |
+| `source` | text | no | File name, page and headings, for people. |
 | `text` | text | no | The passage. |
 | `words` | tsvector | yes | Its words, prepared for the search in the language of `knowledge.language`. |
 
@@ -680,7 +680,7 @@ Skills of a source of type `postgres`.
 #% if p.rag
 ## Vector store
 
-The embeddings of documents. `vector.collection` names the collection, index or table; it is not in the application's database{% if p.vector_store == "pgvector" or p.all_adapters %}, except with `pgvector`, where it is a table beside the others when `vector.url` is empty{% endif %}. Every store holds the same fields:
+The embeddings of documents. `vector.collection` names the collection, index or table; it is not in the application's database{% if p.vector_store == "pgvector" or p.all_adapters %}, except with `pgvector`, where it is a table beside the others when `vector.url` names the same database{% endif %}. Every store holds the same fields:
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -688,13 +688,13 @@ The embeddings of documents. `vector.collection` names the collection, index or 
 | `kb` | text | Knowledge base, a row of `knowledge_bases`. Every search is limited by it |
 | `doc` | text | Document, a row of `documents` |
 | `text` | text | The passage. Encrypted with `knowledge.encrypt_passages` |
-| `source` | text | Heading or page. Encrypted with `knowledge.encrypt_passages` |
+| `source` | text | File name, page and headings. Encrypted with `knowledge.encrypt_passages` |
 | `vector` | vector | The meaning, `embedding.dimensions` numbers long |
 
 | Store | Where they are |
 |---|---|
 #% if p.vector_store == "pgvector" or p.all_adapters
-| `pgvector` | Columns of a table; `vector`, `halfvec` or `bit` |
+| `pgvector` | Columns of a table; `vector` as `vector` or `halfvec` |
 #% endif
 #% if p.vector_store == "milvus" or p.all_adapters
 | `milvus` | Fields of a collection, `vector` as `FLOAT_VECTOR` |
@@ -785,8 +785,8 @@ With a backend `sqlite` a part has a file of its own instead of a server.
 | `knowledge_base_id` | text | Knowledge base |
 | `document_id` | text | Document |
 | `text` | text | The passage |
-| `source` | text | Heading or page |
+| `source` | text | File name, page and headings |
 | `vector` | blob | The meaning, as 32-bit floats |
 #% endif
-
+{{ "" }}
 `state.db`, with `persistence.checkpoints: sqlite` or `persistence.agent_files: sqlite`, has the tables of [State of agents](#state-of-agents) in the same form.

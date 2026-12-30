@@ -5,7 +5,9 @@ import subprocess
 
 import pytest
 
-from agentburst.agent_runtime.sandbox.shell import MOST, capped
+from agentburst.agent_runtime.sandbox.shell import capped
+
+MOST = 2 * 2**20
 
 
 @pytest.mark.parametrize(
@@ -17,5 +19,5 @@ from agentburst.agent_runtime.sandbox.shell import MOST, capped
     ],
 )
 def test_output_is_cut_inside_of_the_machine(script: str, code: int, out: int, err: int) -> None:
-    done = subprocess.run(shlex.split(capped(script)), capture_output=True, timeout=30, check=False)
+    done = subprocess.run(shlex.split(capped(script, MOST)), capture_output=True, timeout=30, check=False)
     assert (done.returncode, len(done.stdout), len(done.stderr)) == (code, out, err)

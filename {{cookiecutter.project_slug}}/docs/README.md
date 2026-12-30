@@ -103,7 +103,7 @@ flowchart LR
 #% if p.evals
 | [Add an evaluation](how-to/add-an-evaluation.md) | Real questions, checked before a release |
 #% endif
-
+{{ "" }}
 **Connect it**
 
 | | |
@@ -126,7 +126,7 @@ flowchart LR
 #% if p.rag
 | [Encrypt passages](how-to/encrypt-passages.md) | Text of documents in the vector store, and what that costs |
 #% endif
-
+{{ "" }}
 **Extend the code**
 
 | | |

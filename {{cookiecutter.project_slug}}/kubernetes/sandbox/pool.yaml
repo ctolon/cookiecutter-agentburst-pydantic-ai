@@ -13,7 +13,7 @@ spec:
       # runtimeClassName: gvisor # or kata: ordinary pods share the kernel of the node
       automountServiceAccountToken: false
       enableServiceLinks: false
-      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      securityContext: { runAsNonRoot: true, runAsUser: {{ cookiecutter.app_uid }}, runAsGroup: {{ cookiecutter.app_uid }}, fsGroup: {{ cookiecutter.app_uid }}, seccompProfile: { type: RuntimeDefault } }
       initContainers:
         - name: install-sandboxd
           image: registry.k8s.io/agent-sandbox/sandboxd:v1.0.15

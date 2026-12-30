@@ -102,7 +102,7 @@ class OpenShellSandboxes:
 
 class OpenShellSandbox(ShellMachine):
     def __init__(self, client: SandboxClient, name: str, settings: SandboxSettings) -> None:
-        super().__init__("agentburst-openshell", name, settings.command_seconds)
+        super().__init__("agentburst-openshell", name, settings)
         self._client = client
 
     async def working_dir(self) -> str:
@@ -110,7 +110,7 @@ class OpenShellSandbox(ShellMachine):
 
     def _run(self, script: str, env: dict[str, str], seconds: int) -> tuple[int, bytes, bytes]:
         # The script may have line breaks, so it arrives as input.
-        given = "".join(f"export {k}={shlex.quote(v)}\n" for k, v in env.items()) + capped(script)
+        given = "".join(f"export {k}={shlex.quote(v)}\n" for k, v in env.items()) + capped(script, self._most)
         command = ["sh", "-c", LIMITED, "sh", str(seconds)]
         done = self._client.exec(
             self.ref.id, command, workspace=SPACE, stdin=given.encode(), timeout_seconds=seconds + 10

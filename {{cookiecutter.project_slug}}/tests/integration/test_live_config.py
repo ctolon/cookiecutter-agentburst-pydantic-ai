@@ -63,6 +63,10 @@ async def test_a_store_keeps_every_version(kind: str, tmp_path: Path) -> None:
         ({"agents": {"ground_rule": "x"}}, "agents.ground_rule"),
         ({"agents": {"keep_messages": 0}}, "not valid"),
         ({"rate_limit": {"backend": "redis"}}, "needs a restart"),
+        #% if cookiecutter.rag
+        ({"knowledge": {"encrypt_passages": True}}, "needs a restart"),
+        ({"agents": {"recall_embedded": 900}}, "needs a restart"),
+        #% endif
         ({"llm": {"models": {"default": {"api_key": "sk-123"}}}}, "env:NAME"),
     ],
 )

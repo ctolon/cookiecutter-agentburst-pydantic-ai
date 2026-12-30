@@ -196,7 +196,7 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
 
         counts_in_redis = f.rate_limit and settings.rate_limit.backend == "redis" and not single_process
         needs_redis = "redis" in (settings.queue.backend, settings.eventbus.backend) or counts_in_redis
-        redis = Redis.from_url(settings.redis.url.get_secret_value(), max_connections=1000) if needs_redis else None
+        redis = Redis.from_url(settings.redis.url.get_secret_value(), max_connections=settings.redis.max_connections) if needs_redis else None
         if redis:
             stack.push_async_callback(redis.aclose)
 
@@ -220,7 +220,7 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
         closing(queue)
         bus_args: list[Any] = {"postgres": [engine]}.get(settings.eventbus.backend, [])
         if settings.eventbus.backend == "redis":  # every open stream holds a connection
-            bus_args = [Redis.from_url(settings.redis.url.get_secret_value(), max_connections=10_000)]
+            bus_args = [Redis.from_url(settings.redis.url.get_secret_value(), max_connections=settings.redis.event_connections)]
         bus: EventBus = load("eventbus", settings.eventbus.backend)(settings.eventbus, cipher, *bus_args)
         await bus.start()
         closing(bus)
@@ -320,9 +320,9 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
                 about_recall: dict[str, Any] = {}
                 #% if cookiecutter.rag
                 if f.semantic_recall:
-                    about_recall = {"embed": embedder.embed, "model": meaning, "min_score": s.agents.recall_min_score}
+                    about_recall = {"embed": embedder.embed, "model": meaning, "min_score": s.agents.recall_min_score, "embedded": s.agents.recall_embedded, "patience": s.agents.recall_seconds}
                 #% endif
-                recall = RecallService(uow, s.agents.recall_runs, s.agents.timezone, results=s.agents.recall_results, **about_recall)
+                recall = RecallService(uow, s.agents, **about_recall)
                 builtin.register_memory(tools, uow, s.agents, recall)
             #% if cookiecutter.mcp
             servers = McpServers(s.mcp_servers if f.mcp else {}, CredentialStore(uow))
@@ -421,6 +421,6 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
         #% endif
         #% if cookiecutter.rag
         if f.memory and f.semantic_recall:
-            container.recall = RecallService(uow, 0, embed=embedder.embed, model=meaning)
+            container.recall = RecallService(uow, settings.agents, embedder.embed, meaning, embedded=settings.agents.recall_embedded)
         #% endif
         yield container

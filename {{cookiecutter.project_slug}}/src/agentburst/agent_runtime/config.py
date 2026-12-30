@@ -133,8 +133,9 @@ class AgentConfig(BaseModel):
     # --- context ---
     context: list[str] = Field(default=[], description="Sources in agent_runtime/context/own/ that the model is told about")
     summarize_at_tokens: int | None = Field(
-        default=None, ge=1000, description="Summarise the conversation at this length; 100000 when empty"
+        default=None, ge=1000, description="Summarise the conversation at this length; `agents.summarize_at_tokens` when empty"
     )
+    summary_model: str | None = Field(default=None, description="Name from llm.models that writes the summaries; `agents.summary_model` when empty")
     compact_tool: bool = Field(default=False, description="Lets the agent summarise the conversation when it sees fit")
     clear_tool_results_at_tokens: int | None = Field(
         default=None, ge=1000, description="Drop old tool results from the context at this length, before summarising"

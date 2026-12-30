@@ -76,7 +76,7 @@ Copy `src/agentburst/agent_runtime/tools/own/greeting.py` to a new file beside i
 #% if p.rag
 ## 5. Knowledge
 
-Upload a file and let the agent search it: [add-a-knowledge-base.md](how-to/add-a-knowledge-base.md) has the five commands. Development uses the embedding `hash`, which matches words, so ask with words that are in the file.
+Upload a file and let the agent search it: [add-a-knowledge-base.md](how-to/add-a-knowledge-base.md) has the commands. Development uses the embedding `hash`, which matches words, so ask with words that are in the file.
 
 #% endif
 ## {{ 6 if p.rag else 5 }}. A real model
@@ -91,6 +91,10 @@ LLM__MODELS__DEFAULT__API_KEY=your-key
 ```
 
 They win over `llm` in `deploy/config.yaml`; once it works, write the model down there and keep only the key in `app.env`. Providers and their names: [adapters.md](adapters.md#models).
+#% elif p.llm_provider in ["ollama", "vllm"]
+`deploy/config.yaml` already names {{ p.llm_provider }}, its address and `{{ p.llm_model }}`. It needs no key. Other providers: [adapters.md](adapters.md#models).
+#% elif p.llm_provider == "bedrock"
+`deploy/config.yaml` already names Bedrock, the region and `{{ p.llm_model }}`. The AWS credentials go into `app.env`. Other providers: [adapters.md](adapters.md#models).
 #% else
 `deploy/config.yaml` already names {{ p.llm_provider }} and `{{ p.llm_model }}`. A key goes into `app.env` as `LLM_API_KEY`; while it is missing, a scripted model answers. Other providers: [adapters.md](adapters.md#models).
 #% endif

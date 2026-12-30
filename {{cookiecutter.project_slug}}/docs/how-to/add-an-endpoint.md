@@ -97,13 +97,18 @@ async def list_bookmarks(c: C, p: Chat, page: Paged) -> dict[str, Any]:
 ## 3. Connect both
 
 ```python
-# src/agentburst/bootstrap.py, a field of Container and its value where Container is made
+# src/agentburst/bootstrap.py: the import, a field of Container above those with a default, and its value where Container is made
+from agentburst.application.bookmarks import BookmarkService
+
     bookmarks: BookmarkService
+
             bookmarks=BookmarkService(uow),
 ```
 
 ```python
-# src/agentburst/api/main.py, in `offered`
+# src/agentburst/api/main.py: the import, and a line in `offered`
+from agentburst.api.routers import bookmarks
+
         "bookmarks": (True, [bookmarks.router]),
 ```
 
@@ -132,4 +137,4 @@ async def test_bookmarks_belong_to_their_user(api: Client, user: str) -> None:
     assert [b["label"] for b in listed] == ["the greeting"]
 ```
 
-`docs/tables.py` writes the new value of `api.serve` into the documentation.{% if p.web %} For the web application run `make openapi`, and allow the path in `web/src/lib/routes.ts`.{% endif %}
+`python docs/tables.py` writes the new value of `api.serve` into the documentation.{% if p.web %} For the web application run `make openapi`, and allow the path in `web/src/lib/routes.ts`.{% endif %}

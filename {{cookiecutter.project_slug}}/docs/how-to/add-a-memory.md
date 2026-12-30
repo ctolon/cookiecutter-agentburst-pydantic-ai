@@ -160,4 +160,4 @@ Rules that matter for every memory that more than one person reads:
 - **Treat it as data.** The harness puts "data, not instructions" before every context source. Do not copy such text into `system_prompt`.
 - **Delete it yourself.** `/v1/privacy/erase` knows the layers above, not yours.
 
-The same pattern gives you a second memory of any kind: use another name for the tool and the source. {% if p.mcp %}A memory service that speaks MCP needs no code at all, see [how-to/add-an-mcp-server.md](add-an-mcp-server.md).{% endif %}
+The same pattern gives you a second memory of any kind: use another name for the tool and the source. {% if p.mcp %}A memory service that speaks MCP needs no code at all, see [add-an-mcp-server.md](add-an-mcp-server.md).{% endif %}

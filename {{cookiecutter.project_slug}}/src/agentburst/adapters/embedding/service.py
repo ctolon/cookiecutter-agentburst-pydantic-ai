@@ -13,7 +13,6 @@ from agentburst.adapters.embedding.texts import outgoing, sized
 from agentburst.adapters.extras import needs
 from agentburst.config.settings import EmbeddingSettings
 
-BATCH = 64
 EXTRAS = {"google_genai": "google", "bedrock": "bedrock", "cohere": "cohere"}
 
 
@@ -27,8 +26,8 @@ class ServiceEmbedder:
     async def embed(self, texts: list[str], query: bool = False) -> list[list[float]]:
         out: list[list[float]] = []
         given, ask = outgoing(self._s, texts, query), self._client.embed_query if query else self._client.embed_documents
-        for i in range(0, len(given), BATCH):  # services limit how many texts one request may have
-            result = await ask(given[i : i + BATCH])
+        for i in range(0, len(given), self._s.batch):  # services limit how many texts one request may have
+            result = await ask(given[i : i + self._s.batch])
             out += [list(e) for e in result.embeddings]
         return out
 
@@ -77,8 +76,8 @@ class VoyageEmbedder:
 
     async def embed(self, texts: list[str], query: bool = False) -> list[list[float]]:
         out, given = list[list[float]](), outgoing(self._s, texts, query)
-        for i in range(0, len(given), BATCH):
-            body = {"input": given[i : i + BATCH], "model": self._s.model, "input_type": "query" if query else "document"}
+        for i in range(0, len(given), self._s.batch):
+            body = {"input": given[i : i + self._s.batch], "model": self._s.model, "input_type": "query" if query else "document"}
             if sized(self._s, "voyageai"):
                 body["output_dimension"] = self.dimensions
             found = (await self._http.post("embeddings", json=body)).raise_for_status().json()["data"]

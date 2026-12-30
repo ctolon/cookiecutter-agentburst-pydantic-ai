@@ -51,6 +51,7 @@
   "mlflow": false,
   "evals": true,
   "kubernetes": true,
+  "app_uid": "10001",
   "github_actions": true,
   "pre_commit": true,
   "code_review": false,

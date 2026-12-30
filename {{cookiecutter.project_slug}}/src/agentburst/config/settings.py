@@ -146,7 +146,8 @@ class BasicUser(BaseModel):
 
 class BasicSettings(BaseModel):
     users: dict[str, BasicUser] = Field(default={}, description="By login name")
-    attempts: int = Field(default=20, ge=0, description="Wrong passwords for one name from one address in 15 minutes, before it has to wait. 0: no limit")
+    attempts: int = Field(default=20, ge=0, description="Wrong passwords for one name from one address in attempts_minutes, before it has to wait. 0: no limit")
+    attempts_minutes: int = Field(default=15, ge=1, description="How long a wrong password counts")
 
 
 class AuthSettings(BaseModel):
@@ -227,6 +228,8 @@ class MlflowSettings(BaseModel):
 #% endif
 class RedisSettings(BaseModel):
     url: SecretStr = Field(default=SecretStr("redis://localhost:6379/0"), description="rediss:// for TLS")
+    max_connections: int = Field(default=1000, ge=10, description="Of one process, for the queue and the rate limit")
+    event_connections: int = Field(default=10_000, ge=10, description="Of one process, for the event bus: every open stream holds one")
 
 
 class TlsSettings(BaseModel):
@@ -250,6 +253,7 @@ class KeySettings(BaseModel):
     collection: str = Field(default="encryption_keys", description="mongodb only")
     #% endif
     refresh_seconds: float = Field(default=60, gt=0, description="How often a process looks for new keys")
+    timeout: float = Field(default=10, gt=0, description="Seconds for one request to a KMS")
     activate_after_seconds: int = Field(default=300, ge=0, description="How long a new key waits, so that every process has it before one uses it")
 
     @model_validator(mode="after")
@@ -332,6 +336,7 @@ class EmbeddingSettings(BaseModel):
     region: str | None = Field(default=None, description="bedrock only")
     dimensions: int = Field(default=256, description="Length of the vectors. A change needs a new `vector.collection`")
     send_dimensions: bool | None = Field(default=None, description="Ask the model for that length, for models that can shorten their vectors. Empty: only where it is known to work, see adapters.md")
+    batch: int = Field(default=64, ge=1, description="Texts in one request; some services accept fewer")
     query_prefix: str = Field(default="", description="Put before every question, for models that want it, such as `query: ` for E5")
     document_prefix: str = Field(default="", description="Put before every passage, such as `passage: ` for E5. A change needs indexing again")
     external: bool = Field(default=True, description="Text leaves the organisation, so personal data is masked")
@@ -439,6 +444,7 @@ class ParserSettings(BaseModel):
     )
     languages: list[str] = Field(default=[], description="For text recognition, such as `en` or `de`; the server's default when empty")
     timeout: float = Field(default=300, gt=0, le=540, description="Seconds for one file")
+    max_unpacked_mb: int = Field(default=100, ge=1, description="Size of an Office file once unpacked, which protects from files that grow while they are read")
 
 
 class DocumentSourceSettings(BaseModel):
@@ -598,14 +604,28 @@ class AgentSettings(BaseModel):
     summary_prompt: str | None = Field(
         default=None, description="How to summarise a long conversation; must contain {messages}. The library's own when empty"
     )
+    summarize_at_tokens: int | None = Field(
+        default=None, ge=1000, description="Length at which a conversation is summarised, for agents that set none; 100000 when empty. Set it below the context of the model"
+    )
+    summary_model: str | None = Field(
+        default=None, description="Name from llm.models that writes the summaries, such as a cheaper one; the agent's own model when empty. An agent may name another"
+    )
     keep_messages: int = Field(default=10, ge=1, description="Newest messages that a summary leaves alone")
+    keep_tokens: int | None = Field(default=None, ge=100, description="Instead of keep_messages: the newest messages up to this many tokens")
+    keep_percent: int | None = Field(
+        default=None, ge=1, le=90, description="Instead of keep_messages: the newest messages up to this share of the length at which the summary is made"
+    )
     keep_tool_results: int = Field(default=3, ge=0, description="Newest tool results that clearing leaves alone")
     max_parallel_delegations: int = Field(
         default=0, ge=0, description="Subagents of one answer that work at the same time, for agents that set no number of their own; the others wait. 0: no limit"
     )
     #% if cookiecutter.code_interpreter != "none"
     code_seconds: int = Field(default=5, ge=1, description="Time limit of the code interpreter")
+    code_memory_mb: int = Field(default=64, ge=8, description="Memory of one interpreter, which this process gives")
+    code_output: int = Field(default=20_000, ge=1000, description="Characters that the code may return")
     #% endif
+    max_file_kb: int = Field(default=1024, ge=1, description="Size of one file that an agent writes, outside of a sandbox")
+    max_files: int = Field(default=1000, ge=1, description="Files of one conversation, and of one user in /memories/")
     forward_headers: list[str] = Field(default=[], description="Headers of the client that your own tools find in ctx.client_headers")
     max_memories: int = Field(default=100, ge=1, description="Notes that `save_memory` keeps for each user")
     memory_kinds: list[Literal["episode", "procedure"]] = Field(
@@ -621,11 +641,22 @@ class AgentSettings(BaseModel):
     )
     timezone: str = Field(default="UTC", description="Where the users are, such as Europe/Istanbul: decides what `date` in a prompt is, and which day an earlier conversation belongs to")
     max_message_hops: int = Field(default=4, ge=1, description="How many messages in a row conversations may cause among themselves, with features.conversation_messages")
+    recall_this_conversation: Literal["after_summary", "always", "never"] = Field(
+        default="after_summary", description="Whether agents also search and read the original messages of the conversation they are in: once a summary has replaced some of them, always, or never"
+    )
+    recall_tools: Literal["one", "separate"] = Field(
+        default="one", description="one: `read_conversation` reads everything. separate: agents that have it get get_first_message, get_recent_messages, get_message and get_conversation_history instead, which small models choose more easily"
+    )
+    recall_messages: int = Field(default=50, ge=1, le=500, description="How many exchanges are read at once from a conversation")
+    recall_characters: int = Field(default=12_000, ge=1000, description="How long what is read at once may be; a single message gets at most a third of it")
     recall_results: int = Field(default=5, ge=1, le=50, description="How many earlier exchanges `search_conversations` returns at most")
+    recall_extract: int = Field(default=400, ge=100, description="Characters of a question and of its answer that `search_conversations` shows")
     #% if cookiecutter.rag
     recall_min_score: float = Field(
         default=0.3, ge=-1, le=1, description="With features.semantic_recall: how alike (cosine) an earlier answer has to be. The right value depends on the embedding model"
     )
+    recall_embedded: int = Field(default=4000, ge=200, description="With features.semantic_recall: characters of a question and of its answer that the embedding service gets. Counts for new answers")
+    recall_seconds: float = Field(default=5, gt=0, description="With features.semantic_recall: how long a search waits for the embedding service before it goes on with words alone")
     #% endif
     recall_runs: int = Field(default=300, ge=0, le=2000, description="How many of the user's newest answers `search_conversations` looks through")
     #% if cookiecutter.schedules
@@ -633,6 +664,12 @@ class AgentSettings(BaseModel):
     schedule_days: int = Field(default=0, ge=0, description="A schedule stops after this many days until its user switches it on again, which also takes over their present groups; 0 never stops one")
     #% endif
     seed: dict[str, Any] = Field(default={}, description="Fields of the first agent that `agentburst-admin seed` sets differently")
+
+    @model_validator(mode="after")
+    def _keeps_one_way(self) -> AgentSettings:
+        if self.keep_tokens and self.keep_percent:
+            raise ValueError("agents.keep_tokens and agents.keep_percent exclude each other")
+        return self
 
     @field_validator("timezone")
     @classmethod
@@ -685,6 +722,7 @@ class SkillSettings(BaseModel):
     refresh_seconds: float = Field(default=300, ge=0, description="How often to look for changes; 0 means only at the start")
     timeout: float = Field(default=30, description="Seconds for one request")
     max_mb: int = Field(default=20, ge=1, description="All skills together")
+    folder: str | None = Field(default=None, description="Where skills of `sources` are kept while the application runs, each process in a folder of its own; the temporary folder of the system when empty")
 
 
 #% endif
@@ -881,15 +919,19 @@ class QuotaSettings(BaseModel):
 
 
 #% if cookiecutter.sandbox != "none"
+_FOLDER = r"^(/[A-Za-z0-9._-]+)+$"
+_WORK, _TEMPORARY = "/workspace", "/tmp"  # noqa: S108 - inside a sandbox
+
+
 class SandboxPolicy(BaseModel):
     """What a sandbox of `docker` and `pod` may do. The defaults are strict; the other providers have rules of their own."""
 
-    user: str = Field(default="10001:10001", pattern=r"^\d+(:\d+)?$", description="Numbers of the user and the group; 0 is root")
-    read_only: bool = Field(default=True, description="Only the work folder and /tmp can be written. Off lets commands install packages as root")
+    user: str = Field(default="10001:10001", pattern=r"^\d+(:\d+)?$", description="Numbers of the user and the group; 0 is root. Also for opensandbox")
+    read_only: bool = Field(default=True, description="Only the work folder and the temporary one can be written. Off lets commands install packages as root")
     privilege_escalation: bool = Field(default=False, description="Allows sudo and the like")
     capabilities: list[str] = Field(default=[], description="Linux capabilities to keep, such as NET_RAW")
     workspace_mb: int = Field(default=256, ge=1, description="Size of the work folder")
-    tmp_mb: int = Field(default=64, ge=1, description="Size of /tmp")
+    tmp_mb: int = Field(default=64, ge=1, description="Size of the temporary folder")
     pids: int = Field(default=256, ge=16, description="docker only; in Kubernetes the node sets it")
     mounts: list[str] = Field(default=[], description="docker only: folders of the host as /host/path:/inside or /host/path:/inside:ro")
     environment: dict[str, str] = Field(default={}, description="Agents can read these: no secrets")
@@ -904,6 +946,11 @@ class SandboxSettings(BaseModel):
         "docker", "pod", "opensandbox", "openshell", "kubernetes", "microvm", "microsandbox", "e2b", "daytona", "modal"
     ] = "{{ cookiecutter.__sandbox_default }}"
     image: str | None = Field(default=None, description="Container image or template; the provider's own when empty")
+    work_dir: str = Field(default=_WORK, pattern=_FOLDER, description="Where commands start and files are kept. docker, pod, opensandbox and microsandbox; the others have a folder of their own")
+    temp_dir: str = Field(default=_TEMPORARY, pattern=_FOLDER, description="Temporary files, TMPDIR of the commands. For the same providers. Programs that write to /tmp by name fail when it is elsewhere and policy.read_only is on")
+    skills_dir: str | None = Field(default=None, pattern=_FOLDER, description="Where the files of an agent's skills are put; `skills` in temp_dir when empty")
+    max_output: int = Field(default=200_000, ge=100_000, description="Characters of an output that a command returns; the rest is cut. Files are read in pieces through it, so it cannot be smaller")
+    max_transfer_mb: int = Field(default=64, ge=1, description="What one command may send back, also as the content of a file. This process holds it in memory. e2b, kubernetes and microvm have a fixed limit of 10 MB")
     api_key: SecretStr | None = Field(default=None, description="For opensandbox, openshell and the providers with a server or cloud")
     url: str | None = Field(default=None, description="Address of the server: opensandbox, openshell, and e2b or daytona that you run yourself")
     keep: Literal["run", "conversation", "persistent"] = Field(
@@ -933,6 +980,27 @@ class SandboxSettings(BaseModel):
     connection: Literal["port-forward", "in-cluster-pod-ip"] = Field(
         default="port-forward", description="kubernetes only: in-cluster-pod-ip when the application runs in the same cluster"
     )
+
+    @property
+    def skills_at(self) -> str:
+        return self.skills_dir or f"{self.temp_dir.rstrip('/')}/skills"
+
+    @property
+    def variables(self) -> dict[str, str]:
+        return {"HOME": self.work_dir, "TMPDIR": self.temp_dir}
+
+    @property
+    def usual_folders(self) -> bool:
+        return (self.work_dir, self.temp_dir) == (_WORK, _TEMPORARY)
+
+    @model_validator(mode="after")
+    def _writable(self) -> SandboxSettings:
+        if self.work_dir == self.temp_dir:
+            raise ValueError("sandbox.work_dir and sandbox.temp_dir must be two folders")
+        inside = any(f"{self.skills_at}/".startswith(f"{x}/") for x in (self.work_dir, self.temp_dir))
+        if self.provider in ("docker", "pod") and self.policy.read_only and not inside:
+            raise ValueError("sandbox.skills_dir must be in work_dir or temp_dir, because policy.read_only is on")
+        return self
 
 
 #% endif
@@ -997,6 +1065,7 @@ class McpServer(BaseModel):
     resources: list[str] = Field(default=[], description="Addresses agents may read, with patterns such as docs://*. Adds the tools <server>_list_resources and <server>_read_resource")
     prompts: list[str] = Field(default=[], description="Prompts offered to users through /v1/mcp, with patterns")
     elicitation: bool = Field(default=False, description="The server may ask the user something during a call. The run waits for the answer")
+    max_questions: int = Field(default=10, ge=1, description="With elicitation: how often it may ask within one call")
     auth: McpAuth | None = Field(default=None, description="How users or the application sign in there")
     definitions: str | None = Field(default=None, description="JSON file with the tools, written by `agentburst-admin mcp-tools`. Pins them, and is needed when the list cannot be read without a user")
     timeout: float = Field(default=300, description="For one call")
@@ -1109,6 +1178,7 @@ class WebSettings(BaseModel):
     allowed_hosts: list[str] = Field(default=[], description="Pages the agent may open, with subdomains; all public ones when empty")
     max_page_kb: int = Field(default=2048, description="The rest of a longer page is left out")
     max_page_chars: int = Field(default=20000, description="Text of a page that the model gets")
+    results: int = Field(default=8, ge=1, le=50, description="How many pages `web_search` returns")
     allow_private_networks: bool = Field(default=False, description="For development: lets the agent open internal addresses")
 
 
@@ -1357,6 +1427,8 @@ class Settings(BaseSettings):
                 raise ValueError(f"llm model '{name.model}': provider {name.provider} needs base_url")
         if self.llm.default not in self.llm.models:
             raise ValueError(f"llm.default '{self.llm.default}' is not defined in llm.models")
+        if self.agents.summary_model and self.agents.summary_model not in self.llm.models:
+            raise ValueError(f"agents.summary_model '{self.agents.summary_model}' is not defined in llm.models")
         for name, guard in self.guardrails.models.items():
             if guard.type != "classifier" and guard.model not in self.llm.models:
                 raise ValueError(f"guardrails.models.{name}: llm.models has no '{guard.model}'")

@@ -37,6 +37,7 @@ from pydantic_ai.workspaces import (
 )
 
 from agentburst.agent_runtime.config import AgentConfig, FilePermission
+from agentburst.config.settings import AgentSettings
 #% if cookiecutter.sandbox != "none"
 from agentburst.agent_runtime.sandbox.base import GONE
 #% endif
@@ -48,7 +49,6 @@ OF_FILES = (FileNotFoundError, FileExistsError, IsADirectoryError, NotADirectory
 #% endif
 MEMORIES = "/memories"
 MEMORY_FILE = f"{MEMORIES}/AGENTS.md"
-MAX_FILE_BYTES, MAX_FILES = 2**20, 1000
 WRITE_TOOLS = ("write_file", "edit_file", "create_directory")
 LISTING_TOOLS = ("list_directory", "search_files", "find_files")
 FILE_TOOLS = ("read_file", "file_info", *LISTING_TOOLS, *WRITE_TOOLS)
@@ -89,8 +89,8 @@ class FileRules:
 class AgentFolder(WorkspaceBackend, SupportsFilesystem, SupportsRealpath):
     """A small file system in the database. An entry that ends with a slash is an empty folder."""
 
-    def __init__(self, files: FileStore, thread_id: str, user_id: str, persistent: bool, rules: FileRules) -> None:
-        self._files, self._rules, self._persistent = files, rules, persistent
+    def __init__(self, files: FileStore, thread_id: str, user_id: str, persistent: bool, rules: FileRules, limits: AgentSettings) -> None:
+        self._files, self._rules, self._persistent, self._limits = files, rules, persistent, limits
         self._thread, self._user = f"thread/{thread_id}", files.of_user(user_id)
 
     @property
@@ -133,12 +133,12 @@ class AgentFolder(WorkspaceBackend, SupportsFilesystem, SupportsRealpath):
         self._check("write", path)
         if await self._is_folder(path):
             raise IsADirectoryError(path)
-        if len(data) > MAX_FILE_BYTES:
-            raise ValueError(f"a file may have at most {MAX_FILE_BYTES} bytes")
+        if len(data) > self._limits.max_file_kb * 1024:
+            raise ValueError(f"a file may have at most {self._limits.max_file_kb} KB")
         owner = self._owner(path)
         existing = await self._files.paths(owner)
-        if path not in existing and len(existing) >= MAX_FILES:
-            raise ValueError(f"there may be at most {MAX_FILES} files; remove some first")
+        if path not in existing and len(existing) >= self._limits.max_files:
+            raise ValueError(f"there may be at most {self._limits.max_files} files; remove some first")
         await self._files.write(owner, path, data)
 
     async def _is_folder(self, path: str) -> bool:
@@ -274,13 +274,13 @@ class SandboxedFolder(AgentFolder):
 class AgentWorkspace(AbstractCapability[Any]):
     """Gives a run its files."""
 
-    def __init__(self, files: FileStore, config: AgentConfig, sandbox: Any = None, skills: Sequence[Path] = ()) -> None:
-        self._files, self._sandbox, self._skills = files, sandbox, skills
+    def __init__(self, files: FileStore, config: AgentConfig, limits: AgentSettings, sandbox: Any = None, skills: Sequence[Path] = ()) -> None:
+        self._files, self._limits, self._sandbox, self._skills = files, limits, sandbox, skills
         self._persistent, self.rules = config.files == "persistent", FileRules(config.file_permissions, sandbox.work if sandbox else "/")
 
     def get_workspace(self, ctx: Any, *, ref: Any) -> WorkspaceBackend | None:
         run = ctx.deps.run
-        about = (self._files, run.thread_id, run.user_id, self._persistent, self.rules)
+        about = (self._files, run.thread_id, run.user_id, self._persistent, self.rules, self._limits)
         #% if cookiecutter.sandbox != "none"
         if self._sandbox:
             return SandboxedFolder(lambda: self._sandbox.open(run.thread_id, self._skills), lambda: self._sandbox.lost(run.thread_id), self._sandbox.work, *about)

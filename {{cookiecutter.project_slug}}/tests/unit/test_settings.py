@@ -12,7 +12,11 @@ from jinja2.exceptions import SecurityError
 
 from agentburst.adapters import tls
 from agentburst.agent_runtime.instructions import Instructions
+#% if cookiecutter.sandbox != "none"
+from agentburst.config.settings import AgentSettings, SandboxPolicy, SandboxSettings
+#% else
 from agentburst.config.settings import AgentSettings
+#% endif
 from agentburst.domain.errors import ValidationFailed
 
 
@@ -32,6 +36,28 @@ def test_variables_in_prompts() -> None:
         acme.check("{% raw %}{% if date %}{% endraw %}")
     with pytest.raises(SecurityError):  # administrators write prompts, but may not run Python with them
         acme.render("{% raw %}{{ user_id.__class__.__mro__ }}{% endraw %}", "ada")
+
+
+#% if cookiecutter.sandbox != "none"
+def test_folders_of_the_sandbox() -> None:
+    usual = SandboxSettings()
+    assert (usual.work_dir, usual.temp_dir, usual.skills_at) == ("/workspace", "/tmp", "/tmp/skills")  # noqa: S108
+    own = SandboxSettings(provider="{{ cookiecutter.__sandbox_default }}", work_dir="/home/agent", temp_dir="/scratch")
+    assert own.skills_at == "/scratch/skills" and own.variables == {"HOME": "/home/agent", "TMPDIR": "/scratch"}
+    for wrong in ({"work_dir": "relative"}, {"work_dir": "/a b"}, {"work_dir": "/x", "temp_dir": "/x"}):
+        with pytest.raises(ValueError, match="work_dir"):
+            SandboxSettings.model_validate(wrong)
+    #% if cookiecutter.sandbox in ["docker", "pod", "all"]
+    with pytest.raises(ValueError, match="skills_dir must be in"):
+        SandboxSettings(skills_dir="/opt/skills")
+    assert SandboxSettings(skills_dir="/opt/skills", policy=SandboxPolicy(read_only=False)).skills_at == "/opt/skills"
+    #% endif
+
+
+#% endif
+def test_a_summary_keeps_one_way() -> None:
+    with pytest.raises(ValueError, match="exclude each other"):
+        AgentSettings(keep_tokens=1000, keep_percent=40)
 
 
 def test_a_summary_prompt_needs_the_messages() -> None:

@@ -17,7 +17,7 @@ export AGENTBURST_KEY=abk_...
 | LiteLLM |{% if cookiecutter.mcp_server %} yes |{% endif %}  |{% if cookiecutter.openai_api %} yes |{% endif %}{% if cookiecutter.a2a %} yes |{% endif %}
 #% endif
 {{ "" }}
-An agent that asks a question passes it on in every way. An operation that needs approval waits until the user decides in the application.
+An agent that asks a question passes it on in every way{% if cookiecutter.openai_api %} that keeps the conversation{% endif %}. An operation that needs approval waits until the user decides in the application.
 
 ```mermaid
 flowchart LR
@@ -101,7 +101,7 @@ export AGENTBURST_URL=http://localhost:8000 AGENTBURST_USER=$USER
 {{ "" }}
 ## With OpenAI's library
 
-`/v1/responses` keeps the conversation on the server, and can ask the user for approval. `/v1/chat/completions` is for programs that send the whole conversation every time.
+`/v1/responses` keeps the conversation on the server, and can ask the user for approval. `/v1/chat/completions` is for programs that send the whole conversation every time: nothing is kept, and the agent cannot ask. With the header `X-Thread-Id` it goes on with a stored conversation instead, and only the last message counts.
 
 ```python
 from openai import OpenAI
@@ -176,7 +176,7 @@ Claude Code adds its own reminders to the user's message; the agent sees these t
 {{ "" }}
 ## A2A
 
-Card: `/a2a/<slug>/.well-known/agent-card.json`, address: `POST /a2a/<slug>`. For other agent servers, such as LiteLLM. The card names the public address of this API, so that address must be reachable from there. The coding programs above have no A2A client.
+Card: `/a2a/<slug>/.well-known/agent-card.json`, address: `POST /a2a/<slug>`. For other agent servers, such as LiteLLM. The card names the public address of this API, `a2a.public_url`, so that address must be reachable from there. The coding programs above have no A2A client.
 #% endif
 #% if cookiecutter.mcp_server or cookiecutter.openai_api or cookiecutter.a2a
 {{ "" }}

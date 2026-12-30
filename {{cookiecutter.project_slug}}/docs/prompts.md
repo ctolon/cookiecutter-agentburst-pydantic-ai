@@ -47,7 +47,7 @@ An unknown variable or snippet is refused when the agent is saved. To try a prom
 #% if p.mlflow
 | Prompts in MLflow | `register_prompt` or the MLflow page | move the alias | all agents that use them |
 #% endif
-
+{{ "" }}
 None of them needs a restart. Every run records the version of its agent, so you can see later which definition gave an answer.
 {% if p.evals %}Before a new version goes to users, `agentburst-admin eval` asks the questions of a case file and checks the answers.
 {% endif %}

@@ -15,7 +15,7 @@ spec:
       serviceAccountName: app
       automountServiceAccountToken: false
       enableServiceLinks: false # a Service called redis would otherwise set REDIS_PORT and the like
-      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      securityContext: { runAsNonRoot: true, runAsUser: {{ cookiecutter.app_uid }}, runAsGroup: {{ cookiecutter.app_uid }}, fsGroup: {{ cookiecutter.app_uid }}, seccompProfile: { type: RuntimeDefault } }
       terminationGracePeriodSeconds: 60
       topologySpreadConstraints:
         - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: worker } } }

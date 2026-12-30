@@ -47,7 +47,8 @@ async def test_every_step_is_claimed(api: Client, user: str, one_at_a_time: None
     release = runs._release
 
     async def note(run: Any, probe: Any, usage: Any) -> str:
-        after.append(probe.next)
+        if run.user_id == user:  # not a run that another test left to the worker
+            after.append(probe.next)
         return await release(run, probe, usage)
 
     monkeypatch.setattr(runs, "_release", note)

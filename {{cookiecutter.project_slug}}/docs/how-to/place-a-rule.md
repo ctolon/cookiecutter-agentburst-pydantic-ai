@@ -25,6 +25,8 @@ When your rules are already in [OPA](https://www.openpolicyagent.org), let the s
 
 ```python
 # src/agentburst/agent_runtime/plugins.py
+import httpx
+
 OPA = "http://opa:8181/v1/data/agents/allow"
 
 

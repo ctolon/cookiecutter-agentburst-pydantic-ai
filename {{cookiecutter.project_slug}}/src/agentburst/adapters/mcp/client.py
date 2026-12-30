@@ -27,7 +27,6 @@ from agentburst.adapters.mcp.access import Caller, CredentialStore, McpAccess, S
 from agentburst.config.settings import McpServer
 from agentburst.domain.errors import AgentburstError, Conflict, NotFound, Unavailable, ValidationFailed
 
-ROUNDS = 10  # of questions within one call
 ABOUT = Implementation(name="agentburst", version="1.0.0")
 
 
@@ -254,7 +253,7 @@ class McpClient:
         """One attempt of a call that may need answers. `given` is what the user said to the last `Pause`."""
         last = given.to if given else None
         round_ = last.round + 1 if last else 1
-        if round_ > ROUNDS:
+        if round_ > self.settings.max_questions:
             raise Unavailable(f"the MCP server '{self.name}' keeps asking")
         past, asked = dict(last.past) if last else {}, dict[str, dict[str, Any]]()
         more = dict[str, Any]()
