@@ -1,0 +1,32 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+labels:
+  - pairs: { app.kubernetes.io/part-of: agentburst }
+    includeTemplates: true
+resources:
+  - migrate.yaml
+  - api.yaml
+  - worker # a folder of its own, because kubernetes/workers uses it too
+#% if cookiecutter.web
+  - web.yaml
+#% endif
+#% if cookiecutter.rag and cookiecutter.file_storage == "filesystem"
+  - files.yaml
+#% endif
+#% if cookiecutter.rag and cookiecutter.ocr
+  - docling.yaml
+#% endif
+#% if cookiecutter.web_search == "searxng"
+  - searxng.yaml
+#% endif
+  - network-policy.yaml
+components: [../../deploy] # deploy/config.yaml
+# Every environment adds its own values, see settings.env{% if cookiecutter.web %} and web.env{% endif %} there. A change gives the ConfigMap a new name,
+# and with it new pods.
+configMapGenerator:
+  - name: settings
+    literals: [AGENTBURST_CONFIG=/etc/agentburst/config.yaml]
+#% if cookiecutter.web
+  - name: web-settings
+    literals: ["API_URL=http://api:8000"]
+#% endif

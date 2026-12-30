@@ -1,0 +1,40 @@
+# The application only: PostgreSQL, Redis{% if cookiecutter.queue not in ["postgres", "redis"] or cookiecutter.event_bus not in ["postgres", "redis"] or cookiecutter.rag %} and the other services{% endif %} are yours, their addresses are in settings.env.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agentburst-production
+resources:
+  - namespace.yaml
+  - ../base
+  - scaling.yaml
+  - ingress.yaml
+  # - external-secrets.yaml # creates app-secrets and app-env from your secret manager; else create both by hand
+#% if cookiecutter.sandbox in ["kubernetes", "pod", "all"]
+components:
+#% else
+# components:
+#% endif
+#% if cookiecutter.sandbox == "kubernetes"
+  - ../sandbox # needs agent-sandbox in the cluster, see docs/sandbox.md
+#% elif cookiecutter.sandbox in ["pod", "all"]
+  - ../sandbox-pods # commands of agents in pods of this namespace{% if cookiecutter.sandbox == "all" %}; or ../sandbox for agent-sandbox{% endif %}
+#% endif
+  # - ../workers # put it first: one Deployment for each role; `replicas` below then takes worker-runs
+#% if cookiecutter.monitoring
+  # - ../monitoring # needs the Prometheus Operator in the cluster
+#% endif
+patches: # the database is there already, so a migration that fails twice is wrong: stop the release soon
+  - target: { kind: Job, name: migrate }
+    patch: |
+      - { op: replace, path: /spec/backoffLimit, value: 1 }
+configMapGenerator:
+  - { name: settings, behavior: merge, envs: [settings.env] }
+#% if cookiecutter.web
+  - { name: web-settings, behavior: merge, envs: [web.env] }
+#% endif
+images: # a new version: change newTag, commit, and Argo CD does the rest
+  - { name: agentburst-backend, newName: registry.example.com/agentburst-backend, newTag: 0.1.0 }
+#% if cookiecutter.web
+  - { name: agentburst-web, newName: registry.example.com/agentburst-web, newTag: 0.1.0 }
+#% endif
+replicas:
+  - { name: worker, count: 2 } # each does runs.worker_concurrency jobs at a time

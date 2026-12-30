@@ -1,0 +1,93 @@
+#% set p = cookiecutter
+#% set minio = "pgsty/minio:RELEASE.2026-08-04T00-00-00Z"
+#% set all = { "nats": {"image": "nats:2-alpine", "port": 4222, "args": ["-js", "-sd", "/data"], "data": "/data"}, "kafka": {"image": "apache/kafka:4.4.0", "port": 9092, "data": "/var/lib/kafka/data", "group": 1000, "env": {"KAFKA_NODE_ID": "1", "KAFKA_PROCESS_ROLES": "broker,controller", "KAFKA_CONTROLLER_QUORUM_VOTERS": "1@localhost:9093", "KAFKA_LISTENERS": "PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093", "KAFKA_ADVERTISED_LISTENERS": "PLAINTEXT://kafka:9092", "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP": "PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT", "KAFKA_CONTROLLER_LISTENER_NAMES": "CONTROLLER", "KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR": "1", "KAFKA_LOG_DIRS": "/var/lib/kafka/data/logs"}}, "rabbitmq": {"image": "rabbitmq:4.4.2-management-alpine", "port": 5672, "data": "/var/lib/rabbitmq", "env": {"RABBITMQ_DEFAULT_USER": "agentburst", "RABBITMQ_DEFAULT_PASS": "agentburst"}}, "temporal": {"image": "temporalio/temporal:1.11.0", "port": 7233, "data": "/data", "user": 0, "args": ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db", "--sqlite-pragma", "journal_mode=WAL", "--sqlite-pragma", "synchronous=NORMAL"]}, "sqs": {"name": "elasticmq", "image": "softwaremill/elasticmq-native:1.7.1", "port": 9324}, "pubsub": {"image": "gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators", "port": 8085, "args": ["gcloud", "beta", "emulators", "pubsub", "start", "--host-port=0.0.0.0:8085", "--project=local"]}, "milvus": {"image": "milvusdb/milvus:v3.0.8", "port": 19530, "data": "/var/lib/milvus", "args": ["milvus", "run", "standalone"], "health": [9091, "/healthz"], "seccomp": "Unconfined", "env": {"ETCD_USE_EMBED": "true", "ETCD_DATA_DIR": "/var/lib/milvus/etcd", "COMMON_STORAGETYPE": "local", "DEPLOY_MODE": "STANDALONE"}}, "qdrant": {"image": "qdrant/qdrant:v1.21.0", "port": 6333, "data": "/qdrant/storage"}, "elasticsearch": {"image": "docker.elastic.co/elasticsearch/elasticsearch:9.6.0", "port": 9200, "data": "/usr/share/elasticsearch/data", "group": 1000, "health": [9200, "/_cluster/health"], "env": {"discovery.type": "single-node", "xpack.security.enabled": "false", "ES_JAVA_OPTS": "-Xms1g -Xmx1g"}}, "opensearch": {"image": "opensearchproject/opensearch:3.10.1", "port": 9200, "data": "/usr/share/opensearch/data", "group": 1000, "health": [9200, "/_cluster/health"], "env": {"discovery.type": "single-node", "DISABLE_SECURITY_PLUGIN": "true", "DISABLE_INSTALL_DEMO_CONFIG": "true", "OPENSEARCH_JAVA_OPTS": "-Xms1g -Xmx1g"}}, "weaviate": {"image": "semitechnologies/weaviate:1.39.4", "port": 8080, "more": [50051], "data": "/var/lib/weaviate", "health": [8080, "/v1/.well-known/ready"], "env": {"AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED": "true", "PERSISTENCE_DATA_PATH": "/var/lib/weaviate", "CLUSTER_HOSTNAME": "node1", "DISABLE_TELEMETRY": "true"}}, "chroma": {"image": "chromadb/chroma:1.5.9", "port": 8000, "data": "/data", "env": {"ANONYMIZED_TELEMETRY": "false"}}, "mongodb": {"image": "mongodb/mongodb-atlas-local:9.0.7", "port": 27017, "data": "/data/db"}, "pinecone": {"image": "ghcr.io/pinecone-io/pinecone-local:latest", "port": 5080, "more": [5081, 5082, 5083, 5084, 5085], "env": {"PORT": "5080", "PINECONE_HOST": "pinecone"}}, "s3": {"name": "minio", "image": minio, "port": 9000, "data": "/data", "args": ["server", "/data"], "env": {"MINIO_ROOT_USER": "agentburst-access", "MINIO_ROOT_PASSWORD": "agentburst-secret"}}, "ceph": {"image": "quay.io/ceph/demo:latest-squid", "port": 8080, "scratch": "/var/lib/ceph", "env": {"MON_IP": "127.0.0.1", "CEPH_PUBLIC_NETWORK": "0.0.0.0/0", "CEPH_DEMO_UID": "agentburst", "CEPH_DEMO_ACCESS_KEY": "agentburst-access", "CEPH_DEMO_SECRET_KEY": "agentburst-secret", "RGW_NAME": "ceph"}}, "gcs": {"name": "fake-gcs", "image": "fsouza/fake-gcs-server:1.56.1", "port": 4443, "data": "/storage", "args": ["-scheme", "http", "-port", "4443", "-external-url", "http://fake-gcs:4443", "-filesystem-root", "/storage"]}, "azure_blob": {"name": "azurite", "image": "mcr.microsoft.com/azure-storage/azurite:3.37.0", "port": 10000, "data": "/data", "args": ["azurite-blob", "--blobHost", "0.0.0.0", "--skipApiVersionCheck", "--location", "/data"]}, "vault": {"image": "hashicorp/vault:2.2.3", "port": 8200, "env": {"VAULT_DEV_ROOT_TOKEN_ID": "dev-only", "SKIP_SETCAP": "true"}}, }
+#% set base = { "postgres": {"image": "pgvector/pgvector:pg18", "port": 5432, "data": "/var/lib/postgresql", "password": true, "env": {"POSTGRES_USER": "agentburst", "POSTGRES_DB": "agentburst", "POSTGRES_PASSWORD_FILE": "/run/secrets/postgres_password"}}, "redis": {"image": "redis:8-alpine", "port": 6379, "data": "/data", "args": ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]}, }
+#% set chosen = [p.queue, p.event_bus] + ([p.vector_store, p.file_storage] if p.rag else []) + (["vault"] if p.vault else [])
+# PostgreSQL, Redis and what you chose, with one server each and no passwords{% if p.queue == "service_bus" %}. The emulator of Service Bus
+# needs an SQL Server and is not here: set QUEUE__URL to a real namespace in settings.env{% endif %}.
+#% for key, x in (base|dictsort) + (all|dictsort) if key in base or (key in chosen and key != "redis")
+#% set name = x.get("name") or key
+#% if x.get("data")
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: {{ name }}, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec: { accessModes: [ReadWriteOnce], resources: { requests: { storage: 10Gi } } }
+#% endif
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: {{ name }}, annotations: { argocd.argoproj.io/sync-wave: "-1" } } # before the migration
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: {{ name }} } }
+  strategy: { type: Recreate } # two servers must not share the volume
+  template:
+    metadata: { labels: { app: {{ name }}, tier: data } }
+    spec:
+      hostname: {{ name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+#% if x.get("group")
+      securityContext: { fsGroup: {{ x.get("group") }} }
+#% elif x.get("user") is not none
+      securityContext: { runAsUser: {{ x.get("user") }} }
+#% endif
+      containers:
+        - name: {{ name }}
+          image: {{ x.image }}
+#% if x.get("args")
+          args: {{ x.get("args")|tojson }}
+#% endif
+#% if x.get("env")
+          env:
+#% for k, v in x.get("env").items()
+            - { name: {{ k }}, value: {{ v|tojson }} }
+#% endfor
+#% endif
+#% if x.get("seccomp")
+          securityContext: { seccompProfile: { type: {{ x.get("seccomp") }} } }
+#% endif
+          ports: [{ containerPort: {{ x.port }} }]
+#% if x.get("health")
+          readinessProbe: { httpGet: { port: {{ x.get("health")[0] }}, path: {{ x.get("health")[1] }} }, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 60 }
+#% else
+          readinessProbe: { tcpSocket: { port: {{ x.port }} }, periodSeconds: 3, failureThreshold: 60 }
+#% endif
+#% if x.get("data") or x.get("password") or x.get("scratch")
+          volumeMounts:
+#% if x.get("data") or x.get("scratch")
+            - { name: data, mountPath: {{ x.get("data") or x.get("scratch") }} }
+#% endif
+#% if x.get("password")
+            - { name: password, mountPath: /run/secrets, readOnly: true }
+#% endif
+      volumes:
+#% if x.get("data")
+        - { name: data, persistentVolumeClaim: { claimName: {{ name }} } }
+#% elif x.get("scratch")
+        - { name: data, emptyDir: {} }
+#% endif
+#% if x.get("password")
+        - { name: password, secret: { secretName: app-secrets, items: [{ key: postgres_password, path: postgres_password }] } }
+#% endif
+#% endif
+---
+apiVersion: v1
+kind: Service
+metadata: { name: {{ name }}, annotations: { argocd.argoproj.io/sync-wave: "-1" } }
+spec:
+  publishNotReadyAddresses: true # some of them look up their own name while they start
+  selector: { app: {{ name }} }
+  ports:
+#% for port in [x.port] + (x.get("more") or [])
+    - { name: p{{ port }}, port: {{ port }} }
+#% endfor
+#% endfor
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: data }
+spec:
+  podSelector: { matchLabels: { tier: data } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { access: data } } }, { podSelector: { matchLabels: { tier: data } } }] }]

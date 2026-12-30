@@ -1,0 +1,14 @@
+#% set service, port = ("web", 3000) if cookiecutter.web else ("api", 8000)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ service }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    # cert-manager.io/cluster-issuer: letsencrypt
+spec:
+  # ingressClassName: traefik # without it the default class. Answers are streamed: the controller must not buffer them
+  tls: [{ hosts: [chat.example.com], secretName: {{ service }}-tls }]
+  rules:
+    - host: chat.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: {{ service }}, port: { number: {{ port }} } } } }] }

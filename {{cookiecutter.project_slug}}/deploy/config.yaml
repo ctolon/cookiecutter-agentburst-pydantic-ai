@@ -1,0 +1,290 @@
+#% set p = cookiecutter
+# Application settings. JSON works as well: AGENTBURST_CONFIG names the file, and AGENTBURST_SECRETS an optional second one of the
+# same form for secrets, such as {"llm": {"models": {"default": {"api_key": "..."}}}}. Any value can be overridden by an environment variable: a.b.c is A__B__C.
+# Secrets are references: env:NAME, file:/path{% if p.vault %}, vault:path#field{% endif %}{% if p.aws_secrets %}, aws:name#field{% endif %}. All settings: docs/configuration.md
+
+features:
+  hitl: true # tools that change something ask the user first
+  memory: true # the tool save_memory and /v1/memories
+#% if p.rag
+  rag: true
+#% endif
+#% if p.openai_api
+  openai_compat: true
+#% endif
+#% if p.ag_ui
+  agui: true
+#% endif
+#% if p.a2a
+  a2a: true
+#% endif
+#% if p.mcp_server
+  mcp_server: true # /mcp, see docs/clients.md
+#% endif
+#% if p.web_search != "none"
+  web_search: true # the tools web_search and fetch_page
+#% endif
+#% if p.mcp
+  mcp: false # see mcp_servers below
+#% endif
+#% if p.schedules
+  schedules: true
+#% endif
+  guardrails: true
+  pii_masking: true
+  webhooks: true
+  rate_limit: true
+#% if p.langfuse
+  langfuse: false
+#% endif
+#% if p.mlflow
+  mlflow: false # prompts from the MLflow Prompt Registry, see docs/prompts.md
+#% endif
+  live_config: false # change settings{% if p.skills %} and skills{% endif %} while the application runs, see docs/live-configuration.md
+  conversation_messages: false # conversations of one user can write to each other, see docs/sessions.md
+{{ "" }}
+auth:
+  methods: [api_key] # any of api_key{% if p.jwt_auth %}, jwt, oidc, oauth2{% endif %} and basic, side by side. [] lets everyone in, for development only
+  api_key_pepper: file:/run/secrets/api_key_pepper
+#% if p.jwt_auth
+  # oidc: { issuer: https://idp.example.com/realms/main, audience: agentburst } # finds the keys by itself
+  # jwt: # one of jwks_url, public_key (PEM) and secret (HS256)
+  #   public_key: file:/run/secrets/jwt_public_key
+  #   issuer: https://idp.example.com
+  #   audience: agentburst
+  # oauth2: { introspection_url: https://idp.example.com/introspect, client_id: agentburst, client_secret: env:OAUTH2_CLIENT_SECRET }
+#% endif
+  # basic: { users: { ada: { password_hash: env:ADA_PASSWORD_HASH, scopes: [admin] } } } # hash: agentburst-admin hash-password
+{{ "" }}
+# api: # what a browser may do; the web application needs none of this
+#   cors_origins: [https://app.example.com]
+#   allowed_hosts: [api.example.com, api, localhost] # api: how the web application calls it; localhost: health checks
+#   serve: [agents, conversations] # only these parts, for a process of its own; everything when left out, see docs/operations.md
+# server: { implementation: uvicorn, processes: 1, loop: auto } # or granian; more processes on one large machine
+# worker: # the roles of this process, and when jobs repeat: seconds, or cron in UTC
+#   roles: [runs]
+#   jobs: { retention: "0 3 * * *" }
+{{ "" }}
+# live_config: # with the feature; database keeps changes for all processes
+#   backend: database # or filesystem with a path, memory
+#   sections: [agents, guardrails, quota, rate_limit, retention] # hitl, llm{% if p.mcp %} and mcp_servers{% endif %} only when administrators may decide where data goes
+#% if p.mlflow
+# mlflow:
+#   tracking_uri: http://mlflow:5000
+#   prompts: { tone: house-style@production } # snippet: prompt in MLflow
+#% endif
+{{ "" }}
+security:
+  encryption_key: file:/run/secrets/encryption_key
+  # keys: { store: database } # the application makes the keys, encryption_key or a KMS locks them: docs/how-to/keep-keys-in-a-kms.md
+
+database:
+  url: file:/run/secrets/database_url
+
+redis:
+  url: redis://redis:6379/0
+
+llm:
+  default: default
+  models:
+#% if p.llm_provider == "fake"
+    # The scripted model answers by keyword and needs no key. Replace it with a real one, for example:
+    #   default: { provider: openai, model: <model>, api_key: env:LLM_API_KEY }
+    default: { provider: fake, model: scripted }
+#% else
+    default:
+      provider: {{ p.llm_provider }}
+      model: {{ p.llm_model|tojson }}
+#% if p.llm_provider not in ["ollama", "vllm", "bedrock"]
+      api_key: env:LLM_API_KEY # set it in app.env
+#% endif
+#% if p.llm_provider == "azure_openai"
+      base_url: https://YOUR-RESOURCE.openai.azure.com # model is the name of the deployment
+#% elif p.llm_provider == "ollama"
+      base_url: http://host.docker.internal:11434
+#% elif p.llm_provider == "vllm"
+      base_url: http://vllm:8000/v1
+#% elif p.llm_provider == "litellm"
+      base_url: http://litellm:4000/v1
+#% elif p.llm_provider == "openai_compatible"
+      base_url: https://llm.example.com/v1
+#% elif p.llm_provider == "bedrock"
+      region: us-east-1
+#% endif
+#% endif
+    # Name more models here; an agent picks one with `model` and others with `fallback_models`.
+    # external: false   says that a model runs inside your organisation, so personal data is not masked for it
+
+#% if p.rag
+embedding:
+#% if p.embedding_provider == "hash"
+  provider: hash # for development: it matches words, not meaning
+  dimensions: 256
+#% else
+  provider: {{ p.embedding_provider }}
+#% if p.embedding_provider == "ollama"
+  model: your-embedding-model
+  base_url: http://host.docker.internal:11434
+  external: false
+#% elif p.embedding_provider == "bedrock"
+  model: your-embedding-model
+  region: us-east-1
+#% elif p.embedding_provider == "azure_openai"
+  model: text-embedding-3-small # name of the deployment
+  base_url: https://YOUR-RESOURCE.openai.azure.com
+  api_key: env:EMBEDDING_API_KEY
+#% elif p.embedding_provider in ["google_genai", "cohere", "voyageai"]
+  model: your-embedding-model
+  api_key: env:EMBEDDING_API_KEY
+#% else
+  model: text-embedding-3-small
+  base_url: https://api.openai.com/v1
+  api_key: env:EMBEDDING_API_KEY
+#% endif
+  dimensions: 1024 # what the model returns; changing it later needs a new vector.collection
+  # query_prefix: "query: "        what many open models want before a question,
+  # document_prefix: "passage: "   and before a passage; the card of the model says it. See docs/adapters.md
+#% endif
+{{ "" }}
+#% endif
+# features.images: people can send pictures. The model has to understand them.
+# images: { unmasked: true }   an external model may see them, although personal data in them cannot be masked
+
+# features.speech: people can speak and listen. Any service with OpenAI's audio API, see docs/how-to/add-images-and-speech.md
+# speech:
+#   transcription: { base_url: "http://speaches:8000/v1", model: Systran/faster-whisper-small }
+#   synthesis: { base_url: "http://speaches:8000/v1", model: speaches-ai/Kokoro-82M-v1.0-ONNX, voice: af_heart, external: false }
+
+#% set queue_url = {"nats": "nats://nats:4222", "kafka": "kafka:9092", "rabbitmq": "amqp://agentburst:agentburst@rabbitmq:5672/", "temporal": "temporal:7233", "sqs": "http://elasticmq:9324", "service_bus": "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"}.get(p.queue)
+queue: { backend: {{ p.queue }}{% if queue_url %}, url: "{{ queue_url }}"{% endif %}{% if p.queue == "pubsub" %}, project: local{% endif %} }
+#% set bus_url = {"nats": "nats://nats:4222", "kafka": "kafka:9092", "rabbitmq": "amqp://agentburst:agentburst@rabbitmq:5672/"}.get(p.event_bus)
+eventbus: { backend: {{ p.event_bus }}{% if bus_url %}, url: "{{ bus_url }}"{% endif %} }
+#% if p.rag
+#% set vector_url = {"milvus": "http://milvus:19530", "qdrant": "http://qdrant:6333", "elasticsearch": "http://elasticsearch:9200", "opensearch": "http://opensearch:9200", "weaviate": "http://weaviate:8080", "chroma": "http://chroma:8000", "redis": "redis://redis:6379/0", "mongodb": "mongodb://mongodb/?directConnection=true", "pinecone": "http://pinecone:5080", "pgvector": "file:/run/secrets/database_url"}[p.vector_store]
+vector: { backend: {{ p.vector_store }}, url: "{{ vector_url }}"{% if p.vector_store == "pinecone" %}, api_key: local{% endif %} }
+# Index type, pool, timeout, TLS and more: docs/vector-stores.md{% if p.vector_store != "pinecone" %}. A more careful search: search_params: { {{ {"milvus": "ef: 200", "pgvector": "ef_search: 100", "qdrant": "hnsw_ef: 200", "elasticsearch": "num_candidates: 300", "opensearch": "rescore: true", "weaviate": "ef: 200", "chroma": "ef_search: 200", "redis": "EF_RUNTIME: 100", "mongodb": "numCandidates: 400"}[p.vector_store] }} }{% endif %}
+#% if p.file_storage in ["s3", "ceph"]
+storage: # the development server of docker-compose.yml. For AWS leave out endpoint_url, and both keys when an IAM role applies
+  backend: s3
+  bucket: agentburst-files
+  region: us-east-1
+  endpoint_url: {{ "http://ceph:8080" if p.file_storage == "ceph" else "http://minio:9000" }}
+  access_key: agentburst-access
+  secret_key: agentburst-secret
+#% elif p.file_storage == "gcs"
+storage: # the emulator of docker-compose.yml; leave endpoint_url out for Google Cloud
+  backend: gcs
+  bucket: agentburst-files
+  endpoint_url: http://fake-gcs:4443
+#% elif p.file_storage == "azure_blob"
+storage: # the emulator of docker-compose.yml, whose key is public; use env:NAME for a real account
+  backend: azure_blob
+  bucket: agentburst-files
+  connection_string: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+#% else
+storage: { backend: filesystem, path: /data/files }
+#% endif
+#% if p.ocr
+knowledge:
+  parser: { url: http://docling:5001 } # for scans, pictures and old Office formats
+#% else
+# knowledge:
+#   parser: { url: http://docling:5001 } # a docling-serve server, for scans, pictures and old Office formats
+#% endif
+#   chunks: { size: 1200, overlap: 150 }
+#   language: english # finds other forms of a word as well
+#   sources: # places that a knowledge base follows, see docs/how-to/add-a-document-source.md
+#     handbook: { type: s3, knowledge_base: Handbook, bucket: company-docs, path: handbook, every_minutes: 60 }
+# rerank: { url: https://api.example.com/v2/rerank, model: <model>, api_key: env:RERANK_API_KEY }
+#% endif
+{{ "" }}
+# Every tool with writes=True asks before it runs. Rules by name or pattern change that, see docs/security.md.
+# hitl:
+#   policy: writes # or all, or none
+#   agents_may_skip: false # true: the definition of an agent may switch approvals off
+#   tools:
+#     send_message: { required: true, decisions: [approve, reject], expires_in_seconds: 600 }
+#% if p.mcp
+#     "mcp:docs/*": { required: false }
+#% endif
+#% if p.sandbox != "none"
+#     run_command: { required: true } # every command asks, but for those in commands.skip
+#   commands: { skip: [ls, cat], ask: [git push] }
+#% endif
+{{ "" }}
+# agents: # what all agents share, see docs/harness.md
+#   variables: { company: Example Ltd } # for prompts such as {% raw %}{{ company }}{% endraw %}
+#   snippets: { tone: Answer briefly. } # for {% raw %}{% include "tone" %}{% endraw %}
+#   forward_headers: [x-tenant-id] # headers of the client that your own tools may read
+# guardrails:
+#   blocked_output: ["(?i)internal use only"]
+#   redact: [{ pattern: "ACC-[0-9]+", replacement: "[account]", places: [tools, output] }]
+#   checks: [internal_links] # your own, from src/agentburst/agent_runtime/guards/own
+#   models: # models that judge, see docs/harness.md
+#     injection: { type: classifier, url: "http://injection-guard:80/predict", labels: { INJECTION: 0.8 }, external: false, places: [input, tools] }
+#   output: stream # whole: send nothing before the complete answer has passed
+#% if p.skills
+# skills:
+#   sources: [{ type: github, repository: example/skills, token: env:SKILLS_TOKEN }] # besides src/agentburst/skills
+#% endif
+
+#% if p.web_search != "none"
+web_search:
+  provider: {{ p.web_search }}
+#% if p.web_search == "searxng"
+  url: http://searxng:8080
+#% else
+  api_key: env:WEB_SEARCH_API_KEY
+#% endif
+  # allowed_hosts: [example.com] # the only pages the agent may open
+{{ "" }}
+#% endif
+# quota: { tokens_per_day: 200000 } # per user
+# retention: { conversation_days: 90 }
+#% if p.sandbox != "none"
+{{ "" }}
+sandbox:
+  provider: {{ p.__sandbox_default }}
+#% if p.sandbox == "opensandbox"
+  url: http://opensandbox:8080
+  api_key: file:/run/secrets/sandbox_api_key
+#% elif p.sandbox == "openshell"
+  url: http://openshell:8080
+#% elif p.sandbox == "kubernetes"
+  namespace: default
+  pool: sandboxes # kubernetes/sandbox/pool.yaml sets image, limits and network
+#% elif p.sandbox in ["e2b", "daytona", "runloop"]
+  api_key: env:SANDBOX_API_KEY
+#% elif p.sandbox == "microvm"
+  jailer: false # BoxLite cannot confine its process in a container, which does that itself; outside of one use true
+#% endif
+#% if p.sandbox != "kubernetes"
+  network: false
+#% endif
+  # keep: conversation # or run{% if p.sandbox in ["docker", "pod", "all"] %}, or persistent: the files outlive the machine{% endif %}
+  # headers_as_env: { x-tenant-id: TENANT_ID } # headers of the client as variables of the commands
+#% if p.sandbox in ["docker", "pod", "all"]
+  # policy: { user: "0", read_only: false, environment: { PIP_INDEX_URL: https://pypi.example.com/simple } } # more freedom for development
+#% endif
+#% endif
+#% if p.a2a
+{{ "" }}
+a2a:
+  public_url: http://localhost:8000 # the address other agents reach this service at
+  # peers: # other A2A agents, each offered as the tool ask_<name>
+  #   travel: { url: https://travel.example.com, description: Plans trips, read_only: true }
+#% endif
+#% if p.mcp
+{{ "" }}
+# With features.mcp: tools of MCP servers. With forward_headers they act for the user, otherwise the same for everybody.
+# mcp_servers:
+#   docs: { url: "https://mcp.example.com/mcp", tools: [search_docs], read_only: true }
+#   crm: { url: "https://crm.example.com/mcp", tools: [find_customer], forward_headers: [authorization] }
+#   calendar: # every user signs in there: docs/how-to/connect-accounts-of-users.md
+#     url: https://calendar.example.com/mcp
+#     tools: [list_events]
+#     resources: ["calendar://shared/*"]
+#     prompts: ["plan_*"]
+#     elicitation: true # the server may ask the user during a call
+#     auth: { type: oauth, redirect_uri: "https://app.example.com/mcp/callback" }
+#% endif

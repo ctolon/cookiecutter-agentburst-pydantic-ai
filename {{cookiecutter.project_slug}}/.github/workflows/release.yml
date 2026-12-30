@@ -1,0 +1,37 @@
+name: release
+# Pushes the images of a tag such as v1.2.3 to the registry of GitHub, each with a list of its packages (SBOM) and a signed
+# statement about the commit and the workflow it was built from. Put the version into kubernetes/production to deploy it.
+# Check one: gh attestation verify oci://ghcr.io/OWNER/agentburst-backend:1.2.3 --owner OWNER
+on: { push: { tags: ["v*"] } }
+permissions: {}
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write, id-token: write, attestations: write }
+    strategy:
+      matrix:
+        include:
+          - { name: agentburst-backend, context: . }
+#% if cookiecutter.web
+          - { name: agentburst-web, context: web }
+#% endif
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Sign in
+        env: { TOKEN: "{% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}" }
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        id: push
+        env: { NAME: "{% raw %}${{ matrix.name }}{% endraw %}", CONTEXT: "{% raw %}${{ matrix.context }}{% endraw %}" }
+        run: |
+          image=$(echo "ghcr.io/$GITHUB_REPOSITORY_OWNER/$NAME" | tr '[:upper:]' '[:lower:]')
+          docker buildx build --push --sbom=true --provenance=mode=max --metadata-file built.json -t "$image:{% raw %}${GITHUB_REF_NAME#v}{% endraw %}" "$CONTEXT"
+          { echo "image=$image"; echo "digest=$(jq -r '."containerimage.digest"' built.json)"; } >> "$GITHUB_OUTPUT"
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: "!github.event.repository.private" # private repositories need GitHub Enterprise Cloud for this
+        with:
+          subject-name: {% raw %}${{ steps.push.outputs.image }}{% endraw %}
+          subject-digest: {% raw %}${{ steps.push.outputs.digest }}{% endraw %}
+          push-to-registry: true

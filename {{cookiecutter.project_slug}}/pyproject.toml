@@ -1,0 +1,250 @@
+[project]
+name = "agentburst"
+version = "0.1.0"
+description = "__DESCRIPTION__"
+requires-python = ">=3.12"
+dependencies = [
+#% set harness = (["skills"] if cookiecutter.skills else []) + (["code-mode"] if cookiecutter.code_interpreter in ["python", "both"] else [])
+  "pydantic-ai-slim[openai,anthropic]==2.85.0",
+#% if cookiecutter.mcp
+  "mcp>=2.4.1,<3",
+#% endif
+  "pydantic-ai-harness{{ '[' ~ harness|join(',') ~ ']' if harness else '' }}==1.1.0",
+#% if cookiecutter.code_interpreter in ["javascript", "both"]
+  "quickjs-rs>=0.3,<0.4",
+#% endif
+  "fastapi>=0.170,<1",
+#% if cookiecutter.ag_ui
+  "ag-ui-protocol>=1.0.1,<2",
+#% endif
+#% if cookiecutter.a2a
+  "a2a-sdk[http-server]>=1.4.1,<2",
+#% endif
+  "croniter>=8.0.1",
+#% if cookiecutter.schedules
+  "tzdata",
+#% endif
+  "uvicorn[standard]>=0.58",
+  "sse-starlette>=5,<6",
+  "python-multipart>=0.0.20",
+  "pydantic-settings[yaml]>=2.16,<3",
+  "sqlalchemy[asyncio]>=2.1.10,<2.2",
+  "alembic>=1.20,<2",
+  "psycopg[binary]>=3.3.11,<4",
+  "redis>=8.2,<9",
+#% if cookiecutter.jwt_auth
+  "pyjwt[crypto]>=2.15,<3",
+#% endif
+  "cryptography>=45",
+  "httpx>=0.28",
+  "structlog>=26.1",
+  "apscheduler>=3.11,<4",
+  "jinja2>=3.1.6",
+  "prometheus-client>=0.27",
+]
+
+[project.optional-dependencies]
+granian = ["granian>=3,<4"]
+#% if cookiecutter.playground
+chat = ["textual>=8.2,<9"]
+#% endif
+sqlite = [{% if cookiecutter.rag %}"sqlite-vec>=0.1.9", {% endif %}"aiosqlite>=0.21"]
+#% if "nats" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
+nats = ["nats-py>=2.17"]
+#% endif
+#% if "kafka" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
+kafka = ["aiokafka>=0.15"]
+#% endif
+#% if "rabbitmq" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
+rabbitmq = ["aio-pika>=10.2"]
+#% endif
+#% if cookiecutter.queue == "temporal" or cookiecutter.all_adapters
+temporal = ["temporalio>=1.38,<2"]
+#% endif
+#% if cookiecutter.queue == "sqs" or cookiecutter.all_adapters
+sqs = ["boto3>=1.40"]
+#% endif
+#% if cookiecutter.queue == "pubsub" or cookiecutter.all_adapters
+pubsub = ["google-cloud-pubsub>=2.44,<3"]
+#% endif
+#% if cookiecutter.queue == "service_bus" or cookiecutter.all_adapters
+service_bus = ["azure-servicebus>=7.15,<8", "aiohttp>=3.12"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "milvus" or cookiecutter.all_adapters)
+milvus = ["pymilvus>=3.0.7"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "pgvector" or cookiecutter.all_adapters)
+pgvector = ["pgvector>=0.5"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "qdrant" or cookiecutter.all_adapters)
+qdrant = ["qdrant-client>=1.21"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "elasticsearch" or cookiecutter.all_adapters)
+elasticsearch = ["elasticsearch[async]>=9.6"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "opensearch" or cookiecutter.all_adapters)
+opensearch = ["opensearch-py[async]>=3.2"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "weaviate" or cookiecutter.all_adapters)
+weaviate = ["weaviate-client>=4.25,<5"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "chroma" or cookiecutter.all_adapters)
+chroma = ["chromadb-client>=1.5,<2"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "redis" or cookiecutter.all_adapters)
+redis = ["numpy>=2"]
+#% endif
+#% if cookiecutter.mongodb_keys or cookiecutter.all_adapters or (cookiecutter.rag and cookiecutter.vector_store == "mongodb")
+mongodb = ["pymongo>=4.20,<5"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.vector_store == "pinecone" or cookiecutter.all_adapters)
+pinecone = ["pinecone>=9,<10"] # the emulator does not understand later clients
+#% endif
+#% if cookiecutter.skills or cookiecutter.rag
+s3 = ["boto3>=1.40"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.file_storage == "gcs" or cookiecutter.all_adapters)
+gcs = ["google-cloud-storage>=3.18,<4"]
+#% endif
+#% if cookiecutter.rag and (cookiecutter.file_storage == "azure_blob" or cookiecutter.all_adapters)
+azure_blob = ["azure-storage-blob[aio]>=12.31"]
+#% endif
+#% if cookiecutter.rag
+documents = ["pypdf>=6", "python-docx>=1.2", "python-pptx>=1.0", "openpyxl>=3.1"]
+google_drive = ["google-auth>=2.40", "requests>=2.32"]
+#% endif
+#% if cookiecutter.vault
+vault = ["hvac>=2.4"]
+#% endif
+#% if cookiecutter.aws_secrets
+aws = ["boto3>=1.40"]
+#% endif
+#% if cookiecutter.azure_secrets
+azure_secrets = ["azure-keyvault-secrets>=4.12,<5", "azure-keyvault-keys>=4.11,<5", "azure-identity>=1.25,<2"]
+#% endif
+#% if cookiecutter.gcp_secrets
+gcp_secrets = ["google-cloud-secret-manager>=2.34,<3", "google-cloud-kms>=3.6,<4"]
+#% endif
+#% if cookiecutter.mlflow
+mlflow = ["mlflow-skinny>=3.19,<4"]
+#% endif
+#% if cookiecutter.langfuse
+langfuse = ["langfuse>=5.3"]
+#% endif
+#% if cookiecutter.opentelemetry
+otel = ["opentelemetry-sdk>=1.46", "opentelemetry-exporter-otlp-proto-http>=1.46", "opentelemetry-instrumentation-fastapi"]
+#% endif
+#% if cookiecutter.llm_provider == "google_genai" or cookiecutter.all_llm_providers or (cookiecutter.rag and cookiecutter.embedding_provider == "google_genai")
+google = ["pydantic-ai-slim[google]"]
+#% endif
+#% if cookiecutter.llm_provider == "bedrock" or cookiecutter.all_llm_providers or (cookiecutter.rag and cookiecutter.embedding_provider == "bedrock")
+bedrock = ["pydantic-ai-slim[bedrock]"]
+#% endif
+#% if cookiecutter.rag and cookiecutter.embedding_provider == "cohere"
+cohere = ["pydantic-ai-slim[cohere]"]
+#% endif
+#% if cookiecutter.sandbox in ["docker", "all"]
+docker = ["docker>=7.2"]
+#% endif
+#% if cookiecutter.sandbox in ["pod", "all"]
+pod = ["kubernetes>=35"]
+#% endif
+#% if cookiecutter.sandbox in ["opensandbox", "all"]
+opensandbox = ["opensandbox>=1.3,<2"]
+#% endif
+#% if cookiecutter.sandbox in ["openshell", "all"]
+openshell = ["openshell>=0.1.14,<0.2"]
+#% endif
+#% if cookiecutter.sandbox in ["kubernetes", "all"]
+kubernetes = ["pydantic-ai-harness[kubernetes]"]
+#% endif
+#% if cookiecutter.sandbox in ["microvm", "all"]
+microvm = ["pydantic-ai-harness[boxlite]"]
+#% endif
+#% if cookiecutter.sandbox in ["microsandbox", "all"]
+microsandbox = ["microsandbox>=0.8.7,<0.9"]
+#% endif
+#% if cookiecutter.sandbox in ["e2b", "all"]
+e2b = ["pydantic-ai-harness[e2b]"]
+#% endif
+#% if cookiecutter.sandbox in ["daytona", "all"]
+daytona = ["pydantic-ai-harness[daytona]"]
+#% endif
+#% if cookiecutter.sandbox in ["modal", "all"]
+modal = ["pydantic-ai-harness[modal]"]
+#% endif
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=1", "pytest-xdist>=3", "pytest-timeout>=2", "testcontainers>=4.16", "ruff", "pyright", "import-linter>=2.18", "asgi-lifespan", "pixeltable-pgserver>=0.7.2,<0.8"]
+
+[project.scripts]
+agentburst-api = "agentburst.api.main:run"
+agentburst-worker = "agentburst.worker.main:run"
+agentburst-admin = "agentburst.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agentburst"]
+
+[tool.uv.audit]
+# Findings without a fix that do not reach this project. They come back when there is a fix.
+ignore-until-fixed = [
+#% if cookiecutter.rag and (cookiecutter.vector_store == "chroma" or cookiecutter.all_adapters)
+    "GHSA-8w9h-qcf8-jg86", "GHSA-gxwc-9pfr-x84p", "GHSA-x24x-6cph-g679", "GHSA-xx49-6mph-j9xm", # orjson: chromadb-client names it and does not import it
+#% endif
+#% if cookiecutter.rag
+    "GHSA-rr9w-vmjp-9cg9", # Pillow: only ImageMath, which nothing here calls
+#% endif
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+timeout = 120
+testpaths = ["tests"]
+markers = ["contract: needs a real service in docker", "e2e: needs the compose stack"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "ASYNC", "S", "RUF", "C4", "PIE", "SIM", "PERF", "LOG", "G", "DTZ", "FURB", "PLE", "PLW", "TRY2", "T10"]
+ignore = ["B008", "RUF001", "RUF002", "RUF003", "E501", "S105", "S106"]
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ASYNC"]
+#% if cookiecutter.sandbox in ["docker", "pod", "opensandbox", "openshell", "kubernetes", "microvm", "microsandbox", "all"]
+"src/agentburst/agent_runtime/sandbox/shell.py" = ["ASYNC109"]
+#% endif
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+typeCheckingMode = "basic"
+reportDeprecated = "error"
+reportUnusedImport = "error"
+reportUnnecessaryTypeIgnoreComment = false
+venvPath = "."
+venv = ".venv"
+
+[tool.importlinter]
+root_package = "agentburst"
+include_external_packages = true
+[[tool.importlinter.contracts]]
+name = "Layers point inward"
+type = "layers"
+layers = ["agentburst.bootstrap", "agentburst.application", "agentburst.domain"]
+[[tool.importlinter.contracts]]
+name = "Application does not know adapters or frameworks"
+type = "forbidden"
+source_modules = ["agentburst.application", "agentburst.domain"]
+forbidden_modules = ["agentburst.adapters", "agentburst.api", "agentburst.worker", "agentburst.agent_runtime", "fastapi", "sqlalchemy", "pydantic_ai", "pydantic_ai_harness"]
+[[tool.importlinter.contracts]]
+name = "Only agent_runtime touches the harness"
+type = "forbidden"
+source_modules = ["agentburst.api", "agentburst.worker", "agentburst.adapters", "agentburst.config"]
+forbidden_modules = ["pydantic_ai_harness"]
+allow_indirect_imports = true

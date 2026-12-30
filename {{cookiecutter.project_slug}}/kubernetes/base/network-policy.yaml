@@ -1,0 +1,46 @@
+# Nothing comes in unless a rule below allows it. Needs a network plugin that enforces policies.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: default-deny }
+spec: { podSelector: {}, policyTypes: [Ingress] }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: api }
+spec:
+  podSelector: { matchLabels: { app: api } }
+  ingress:
+#% if cookiecutter.web
+    - from: # add whoever calls the API directly, such as LiteLLM
+        - podSelector: { matchLabels: { app: web } }
+#% else
+    - from: [] # everyone, with an API key; narrow it to your callers
+#% endif
+      ports: [{ port: 8000 }]
+#% if cookiecutter.web
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: web }
+spec:
+  podSelector: { matchLabels: { app: web } }
+  ingress: [{ ports: [{ port: 3000 }] }] # from the ingress controller, wherever it runs
+#% endif
+#% if cookiecutter.rag and cookiecutter.ocr
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: docling }
+spec:
+  podSelector: { matchLabels: { app: docling } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { access: data } } }], ports: [{ port: 5001 }] }]
+#% endif
+#% if cookiecutter.web_search == "searxng"
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: searxng }
+spec:
+  podSelector: { matchLabels: { app: searxng } }
+  ingress: [{ from: [{ podSelector: { matchLabels: { access: data } } }], ports: [{ port: 8080 }] }]
+#% endif

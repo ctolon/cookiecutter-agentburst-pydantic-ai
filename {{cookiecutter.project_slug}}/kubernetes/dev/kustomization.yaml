@@ -1,0 +1,19 @@
+# Everything in one namespace, with single servers without passwords: for a local cluster (kind, k3d, minikube).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agentburst-dev
+resources:
+  - namespace.yaml
+  - ../base
+  - services.yaml
+#% if cookiecutter.sandbox == "kubernetes"
+components: [../sandbox]
+#% elif cookiecutter.sandbox in ["pod", "all"]
+components: [../sandbox-pods]
+#% endif
+#% if cookiecutter.rag and cookiecutter.file_storage == "filesystem"
+patches: # local clusters have no ReadWriteMany, and need none on one node
+  - target: { kind: PersistentVolumeClaim, name: files }
+    patch: |
+      - { op: replace, path: /spec/accessModes, value: [ReadWriteOnce] }
+#% endif

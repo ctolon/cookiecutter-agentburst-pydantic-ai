@@ -1,0 +1,10 @@
+# Uploaded documents, shared by the API and every worker: needs a storage class with ReadWriteMany, such as NFS or CephFS.
+# Object storage (`storage.backend: s3`) needs no volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: files
+  annotations: { argocd.argoproj.io/sync-wave: "2" } # some classes only bind it once a pod uses it
+spec:
+  accessModes: [ReadWriteMany]
+  resources: { requests: { storage: 20Gi } }
