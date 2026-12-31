@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import timedelta
 from typing import Any
 
@@ -10,7 +11,7 @@ import pytest
 
 from agentburst.adapters.llm.fake import ScriptedChatModel
 from agentburst.domain.models import now
-from tests.conftest import EMAIL, IBAN, Client, sse, postgres_only
+from tests.conftest import Client, EMAIL, IBAN, not_in_workflows, postgres_only, sse
 
 SEND = f'Send a message to {EMAIL}: "hi there"'
 
@@ -51,7 +52,7 @@ async def test_invoke_answers_and_keeps_the_conversation(api: Client, user: str)
     state = (await api.http.get(f"/v1/threads/{first['thread_id']}/state", headers=h)).json()
     assert len(state["messages"]) == 4 and state["next"] == []
     history = (await api.http.get(f"/v1/threads/{first['thread_id']}/history", headers=h)).json()["data"]
-    assert len(history) > 2
+    assert len(history) > (1 if os.environ.get("TEST_WORKFLOWS") else 2)  # there, only the end of a run is kept
 
 
 async def test_stream_sends_the_answer_in_pieces(api: Client, user: str) -> None:
@@ -197,6 +198,7 @@ async def test_unknown_outcome_is_reported_as_unknown(
         assert [x.status for x in await uow.tool_executions.find(run_id=done["id"])] == ["unknown"]
 
 
+@not_in_workflows
 async def test_crashed_worker_is_recovered_without_a_second_message(
     api: Client, user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -328,3 +330,20 @@ async def test_a_reader_gets_the_last_words_of_a_run_that_just_ended(
     events = sse((await api.http.get(f"/v1/runs/{run['id']}/events", headers=api.as_(user))).text)
     assert "".join(d["text"] for kind, d, _ in events if kind == "message.delta") == "Echo: hello"
     assert [kind for kind, *_ in events][-1] == "run.succeeded"
+
+
+async def test_a_question_can_be_asked_again_in_a_branch(api: Client, user: str) -> None:
+    h = api.as_(user)
+
+    async def before(run: Any) -> str:
+        body = {"run_id": run["id"], "before": True}
+        return (await api.http.post(f"/v1/threads/{run['thread_id']}/branch", headers=h, json=body)).json()["id"]
+
+    async def said(thread: str) -> list[str]:
+        return [m["content"] for m in (await api.http.get(f"/v1/threads/{thread}/messages", headers=h)).json()["data"] if m["role"] == "user"]
+
+    one = await api.ask(h, "one")
+    first = await before(await api.ask(h, "two", thread_id=one["thread_id"]))
+    again = await before(await api.ask(h, "three", thread_id=first))
+    assert await said(first) == ["one", "three"] and await said(again) == ["one"]
+    assert await said(await before(one)) == []

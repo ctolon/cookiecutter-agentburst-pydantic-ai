@@ -23,6 +23,7 @@ A run, a conversation or an approval of somebody else answers 404, not 403, so i
 | `oauth2` | A token without readable content; the provider is asked (RFC 7662) | `auth.oauth2` |
 #% endif
 | `basic` | User name and password. Only behind TLS | `auth.basic.users`, hashes from `agentburst-admin hash-password` |
+| `gateway` | The user's id in a header, from the addresses of a gateway that has signed the user in | `auth.gateway`, [gateway.md](gateway.md) |
 
 - `methods: []` signs nobody in and makes everybody an administrator. Production refuses it.
 #% if p.jwt_auth

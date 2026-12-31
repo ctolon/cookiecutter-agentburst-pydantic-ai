@@ -33,7 +33,7 @@ Carries the ids of jobs from the scheduler to the workers, at least once. Each r
 | `rabbitmq` | RabbitMQ is there anyway | `rabbitmq` | Quorum queue |
 #% endif
 #% if p.queue == "temporal" or p.all_adapters
-| `temporal` | You want to see and restart jobs in Temporal's web page | `temporal` | Each job is a workflow. Only ids reach Temporal. `namespace`, `api_key` for Temporal Cloud. `temporal_mode: steps` shows every step: [temporal.md](temporal.md) |
+| `temporal` | You want to see and restart jobs in Temporal's web page | `temporal` | Each job is a workflow. Only ids reach Temporal. `namespace`, `api_key` for Temporal Cloud. `temporal_mode: steps` shows every step, `workflow` every call: [temporal.md](temporal.md) |
 #% endif
 #% if p.queue == "sqs" or p.all_adapters
 | `sqs` | AWS | `sqs` | Standard queue; `region`. An `http` address in `url` names another server, such as ElasticMQ |

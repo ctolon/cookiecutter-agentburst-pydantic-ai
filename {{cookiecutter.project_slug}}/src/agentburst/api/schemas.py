@@ -119,6 +119,11 @@ class ThreadCreate(Body):
     metadata: dict[str, str] = {}
 
 
+class ThreadBranch(Body):
+    run_id: str = Field(description="The last answer that the new conversation keeps")
+    before: bool = Field(default=False, description="Leave this run out as well, to ask its question again in other words")
+
+
 class ThreadPatch(Body):
     title: str | None = Field(default=None, max_length=200)
     metadata: dict[str, str] | None = None
@@ -289,6 +294,18 @@ class ThreadOut(BaseModel):
     updated_at: datetime
 
 
+#% if cookiecutter.rag
+class ArtifactOut(BaseModel):
+    id: str
+    thread_id: str
+    path: str
+    content_type: str
+    size: int
+    created_at: datetime
+    updated_at: datetime
+
+
+#% endif
 class MessageOut(BaseModel):
     id: str | None
     role: str
@@ -325,6 +342,7 @@ class Capabilities(BaseModel):
     max_image_mb: float
     transcription: bool
     speech: bool
+    artifacts: bool = Field(description="Agents may leave files for the user, see /v1/artifacts")
     debug: bool = Field(description="The user may see the steps of a run, as `trace.*` events")
 
 
@@ -499,6 +517,7 @@ class ChatCompletion(BaseModel):
     stream_options: dict[str, Any] | None = None
     tools: list[Any] | None = None
     n: int | None = None
+    response_format: dict[str, Any] | None = None
 
 
 class ResponseCreate(BaseModel):
@@ -513,6 +532,7 @@ class ResponseCreate(BaseModel):
     background: bool = False
     stream: bool = False
     tools: list[dict[str, Any]] | None = None
+    tool_choice: str | dict[str, Any] | None = None
     text: dict[str, Any] | None = None
     metadata: dict[str, Any] | None = None
 
@@ -520,7 +540,8 @@ class ResponseCreate(BaseModel):
 #% if cookiecutter.schedules
 class ScheduleCreate(BaseModel):
     agent: str = Field(description="Agent id or slug")
-    cron: str = Field(description="Five fields: minute hour day month weekday", examples=["0 9 * * 1-5"])
+    cron: str = Field(default="", description="Five fields: minute hour day month weekday", examples=["0 9 * * 1-5"])
+    at: datetime | None = Field(default=None, description="Instead of cron: once, at this time")
     timezone: str = Field(default="UTC", examples=["Europe/Istanbul"])
     input: str = Field(min_length=1, max_length=16000)
 

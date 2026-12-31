@@ -20,6 +20,7 @@ from pydantic import SecretStr, TypeAdapter, ValidationError
 #% if cookiecutter.skills
 from agentburst.adapters.skills.library import SkillLibrary, valid
 #% endif
+from agentburst.agent_runtime.notes import attack
 from agentburst.application.audit import Audit
 from agentburst.application.ports import LiveStore, PromptSource, UowFactory
 from agentburst.config.settings import LIVE_SECTIONS, Settings
@@ -247,6 +248,10 @@ class LiveConfig:
                 raise Conflict(f"the skill '{name}' comes from somewhere else; change it there")
             if sum(map(len, data.values())) > library.room:
                 raise ValidationFailed("with this skill, all skills together would be larger than skills.max_mb")
+            if self.settings.agents.scan_notes:
+                for path, text in files.items():
+                    if threat := attack(text, path):
+                        raise ValidationFailed(f"{path} looks like an attack on the agent: {threat}")
             return await self._save_skill(p, entry, name, {"files": files}, "skill.saved")
 
     async def delete_skill(self, p: Principal, name: str) -> None:

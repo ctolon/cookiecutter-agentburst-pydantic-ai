@@ -57,6 +57,7 @@ from agentburst.api.routers import schedules
 from agentburst.bootstrap import build
 from agentburst.config import Settings, get_settings
 from agentburst.config.settings import Surface
+from agentburst.api.gateway import Peer
 from agentburst.domain.models import new_id
 from agentburst.server import serve, share_metrics
 from agentburst.summary import announce, dry_run, dry_run_wanted
@@ -128,6 +129,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     if settings.api.allowed_hosts:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[*settings.api.allowed_hosts, "localhost", "127.0.0.1"])
+
+    if "gateway" in settings.auth.methods:
+        app.add_middleware(Peer)  # the last one added is the first to see a request
 
     # What is not served does not exist: its paths answer 404 and are missing from the docs.
     offered: dict[Surface, tuple[bool, list[APIRouter]]] = {

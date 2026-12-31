@@ -30,6 +30,14 @@ def refusal(text: str, refused: Collection[str]) -> str | None:
     return None
 
 
+def attack(text: str, source: str) -> str | None:
+    """What makes a text look like an attack on the agent that reads it later."""
+    from pydantic_ai_harness.artifact_scanning import ArtifactScanner
+
+    found = ArtifactScanner().scan(text, source=source)
+    return ", ".join(found.threats) if found.flagged else None
+
+
 class Notes:
     """What the tools do. Their descriptions are in tools/builtin.py, because models read them."""
 
@@ -41,6 +49,8 @@ class Notes:
         text, replaces, most = text.strip()[: 500 if kind == "fact" else 1500], replaces.strip(), self._most[kind]
         if why := refusal(text, self._s.refuse_in_notes):
             return why
+        if self._s.scan_notes and (threat := attack(text, "note")):
+            return f"Not saved: the note looks like an attack ({threat})."
         async with self._uow() as uow:
             saved = await uow.memories.find(limit=most, user_id=user_id, kind=kind)  # newest first
             old = [x.id for x in saved if replaces and x.text.strip() == replaces]

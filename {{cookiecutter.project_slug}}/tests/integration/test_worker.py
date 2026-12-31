@@ -12,7 +12,7 @@ import pytest
 from agentburst.summary import dry_run
 from agentburst.worker.main import Worker
 from agentburst.worker.periodic import Periodic, _trigger, scheduler
-from tests.conftest import running
+from tests.conftest import not_in_workflows, running
 
 
 @asynccontextmanager
@@ -26,6 +26,7 @@ async def workers(api: Any, *roles: list[str]) -> Any:
         await asyncio.gather(*tasks)
 
 
+@not_in_workflows
 async def test_every_role_can_have_a_process_of_its_own(make_settings: Any, user: str) -> None:
     async with running(make_settings(), worker=False) as api:
         body = {"input": "hello"}

@@ -76,7 +76,7 @@ New here: [the first hour](docs/getting-started.md). Everything else: [docs/READ
 |---|---|
 | Understand it | [System design](docs/system-design.md), [architecture](docs/architecture.md), [the harness](docs/harness.md), [memory](docs/memory.md){% if p.rag %}, [knowledge](docs/knowledge.md){% endif %}, [persistence](docs/persistence.md) |
 | Set it up | [Choose a setup](docs/choose-a-setup.md), [configuration](docs/configuration.md), [adapters](docs/adapters.md), [security](docs/security.md), [live configuration](docs/live-configuration.md){% if p.sandbox != "none" %}, [sandbox](docs/sandbox.md){% endif %} |
-| Run it | [Operations](docs/operations.md){% if p.kubernetes %}, [Kubernetes](docs/kubernetes.md){% endif %}{% if p.playground %}, [playground and terminal chat](docs/playground-and-chat.md){% endif %} |
+| Run it | [Reference architecture](docs/reference-architecture.md), [hardening](docs/production-hardening.md), [operations](docs/operations.md){% if p.kubernetes %}, [Kubernetes](docs/kubernetes.md){% endif %}{% if p.playground %}, [playground and terminal chat](docs/playground-and-chat.md){% endif %} |
 | Extend it | [Add a tool](docs/how-to/add-a-tool.md), [have several](docs/how-to/have-several.md) of something, [build a custom harness](docs/how-to/build-a-custom-harness.md) and the [other guides](docs/README.md#how-to) |
 
 ## Architecture
@@ -87,6 +87,38 @@ adapters and agent_runtime implement the ports; bootstrap.py puts everything tog
 ```
 
 `domain` and `application` import no framework, and only `agent_runtime` uses the harness. `make check` enforces it.
+
+## Production architecture
+
+```mermaid
+flowchart LR
+  gw[Gateway<br/>TLS, sign-in] --> api[api]
+#% if p.web
+  gw --> web[web] --> api
+#% endif
+  api & worker[workers] --> pg[(PostgreSQL)] & redis[(Redis)] & models[Models, tools]
+  worker --- nats[[NATS]]
+#% if p.rag
+  api & worker --> vec[(Vector store)] & s3[(Object storage)]
+#% endif
+```
+
+| Component | Its job |
+|---|---|
+| `api` | Requests, event streams and short answers. Keeps nothing itself, so any number may run |
+| `worker` | Answers in the background, documents, webhooks, recovery and everything that repeats |
+#% if p.web
+| `web` | The web application and the session of the browser |
+#% endif
+| PostgreSQL | Everything that must not be lost: conversations, checkpoints, memory, approvals, audit log |
+| NATS JetStream | The queue between `api` and `worker`. Carries ids only |
+| Redis | Pieces of an answer while it is written, and rate limits |
+#% if p.rag
+| Vector store | Passages of documents, found by meaning |
+| Object storage | Uploaded files and artifacts |
+#% endif
+{{ "" }}
+All of them in one drawing, with ports, numbers, settings and what happens when one fails: [docs/reference-architecture.md](docs/reference-architecture.md). NATS, Redis and the stores can be exchanged by configuration: [docs/adapters.md](docs/adapters.md).
 
 ## How it behaves
 

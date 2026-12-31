@@ -47,6 +47,8 @@ def periodic(c: Container) -> list[Periodic]:
             await uow.webhook_deliveries.delete(status=["delivered", "failed"], created_at__lt=now() - timedelta(days=30))
             await uow.commit()
         await c.images.cleanup()
+        if c.workflows:
+            await c.workflows.purge(now() - timedelta(days=c.settings.queue.contents_days))
 
     #% if cookiecutter.audit_copy != "none" or cookiecutter.all_adapters
     async def audit_copy() -> None:
@@ -61,6 +63,17 @@ def periodic(c: Container) -> list[Periodic]:
                 await c.recall.index()
         except Exception as e:  # the next round tries again; until then these answers are found by words
             log.warning("finished answers could not be embedded: %s", type(e).__name__)
+
+    async def jobs() -> None:
+        """For autoscaling: what waits and what runs, so that nobody removes a worker that is busy."""
+        async with c.uow() as uow:
+            open_ = ["queued", "running"]
+            counts = {"run.execute": await uow.runs.count(status=open_), "webhook.deliver": await uow.webhook_deliveries.count(status=open_)}
+            #% if cookiecutter.rag
+            counts["document.index"] = await uow.documents.count(status=open_)
+            #% endif
+        for kind, count in counts.items():
+            c.telemetry.jobs_unfinished(kind, count)
 
     async def retention() -> None:
         s = c.runtime.settings.retention
@@ -85,6 +98,7 @@ def periodic(c: Container) -> list[Periodic]:
         #% endif
         *([Periodic("conversation_messages", c.messages.deliver_all, 5)] if c.settings.features.conversation_messages else []),
         *([Periodic("conversation_vectors", index, 15)] if c.recall else []),
+        Periodic("jobs", jobs, 15),
         Periodic("retention", retention, 3600),
         Periodic("cleanup", cleanup, 3600),
         #% if cookiecutter.audit_copy != "none" or cookiecutter.all_adapters

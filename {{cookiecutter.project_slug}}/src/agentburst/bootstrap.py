@@ -81,6 +81,9 @@ from agentburst.adapters.mcp.access import CredentialStore
 from agentburst.adapters.mcp.client import McpServers
 #% endif
 from agentburst.agent_runtime.tools import builtin, own
+from agentburst.agent_runtime.approvals import Approvals
+from agentburst.agent_runtime.flows import Flows
+from agentburst.agent_runtime.flows import own as own_flows
 from agentburst.agent_runtime.tools.base import Registry, Toolbox, to_json
 from agentburst.application.actions import ActionService
 from agentburst.application.admin import ApiKeyService, WebhookService
@@ -92,6 +95,12 @@ from agentburst.application.ports import AuditSink
 #% endif
 from agentburst.application.ports import EventBus, MessageQueue, RateLimiter, RunContext, Speech, UowFactory
 from agentburst.application.messages import ConversationMessages
+#% if cookiecutter.rag
+from agentburst.application.artifacts import ArtifactService, folders_for
+#% endif
+#% if cookiecutter.skills
+from agentburst.application.proposals import SkillProposals
+#% endif
 from agentburst.application.recall import RecallService
 from agentburst.application.runs import RunPolicy, RunService
 #% if cookiecutter.schedules
@@ -138,6 +147,9 @@ class Container:
     #% if cookiecutter.schedules
     schedules: ScheduleService
     #% endif
+    #% if cookiecutter.rag
+    artifacts: ArtifactService
+    #% endif
     #% if cookiecutter.skills
     skills: SkillLibrary
     #% endif
@@ -145,6 +157,11 @@ class Container:
     webhooks: WebhookService
     health: dict[str, Any]
     """Readiness checks by dependency name."""
+    #% if cookiecutter.skills
+    proposals: SkillProposals | None = None
+    #% endif
+    workflows: Any = None
+    """Runs agents inside Temporal workflows, with queue.temporal_mode: workflow."""
     recall: RecallService | None = None
     """Embeds finished answers, with features.semantic_recall."""
     #% if cookiecutter.audit_copy != "none" or cookiecutter.all_adapters
@@ -248,6 +265,7 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             audit, about_knowledge, settings.storage.max_file_mb * 2**20, settings.runs.max_attempts, settings.retries.documents.wait,
             closing(HttpReranker(settings.rerank)) if settings.rerank.url else None, settings.rerank.candidates,
         )  # fmt: skip
+        artifacts = ArtifactService(uow, storage, lambda: runtime.settings.agents)
         documents_from = SourceService(uow, knowledge, audit, lambda: about_knowledge().sources, connect)
         #% endif
 
@@ -287,6 +305,14 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
         messages = ConversationMessages(uow, lambda: runs, lambda: runtime.settings.agents.max_message_hops)
         if f.conversation_messages:
             builtin.register_messages(fixed, messages)
+        #% if cookiecutter.schedules
+        if f.schedules:
+            builtin.register_schedules(fixed, lambda: schedules)
+        #% endif
+        #% if cookiecutter.skills
+        if f.skill_proposals:
+            builtin.register_proposals(fixed, lambda: proposals)
+        #% endif
         builtin.register_questions(fixed)
         builtin.register_client_tools(fixed, settings.client_tools)
         #% if cookiecutter.web_search != "none"
@@ -329,13 +355,26 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             if f.mcp:
                 await mcp_tools.register(tools, servers, f.hitl, s.retries.tools)
             #% endif
+            if f.graph_flows:
+                flows = Flows()
+                own_flows.register(flows)
+                flows.join(tools, s, state[0], Approvals(f.hitl, s.hitl, tools))
             guards = Guards(s.guardrails, checks, judges(s, guard_http), telemetry.guard_decided) if f.guardrails else None
             made = PydanticAgentRuntime(
                 s, tools, *state, context.ContextBuilder(s.agents.context, sources), guards, telemetry.trace, instrumentation, images.load, sandbox, skills
             )
             made.names = NameFinder(s.names, guard_http) if s.names.url else None
+            #% if cookiecutter.rag
+            made.mount(folders_for(artifacts, knowledge))
+            #% endif
             #% if cookiecutter.mcp
             made.mcp = servers
+            #% endif
+            #% if cookiecutter.queue == "temporal" or cookiecutter.all_adapters
+            if settings.runs_in_workflows:
+                from agentburst.agent_runtime import durable
+
+                made.durable = durable
             #% endif
             return made
 
@@ -344,11 +383,32 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             return RunPolicy(
                 r.lease_seconds, r.poll_seconds, r.timeout_seconds, r.max_attempts, r.max_input_chars, r.shutdown_seconds,
                 s.quota.tokens_per_day, s.quota.tokens_per_run, runtime.approvals.terms,
-                step_by_step=in_steps, queued=in_steps,
+                step_by_step=in_steps, queued=in_steps or settings.runs_in_workflows,
             )  # fmt: skip
 
         runtime = await made_from(settings)
         runs = RunService(uow, runtime, bus, actions, audit, telemetry, policy(settings), images.attach)
+
+#% if cookiecutter.queue == "temporal" or cookiecutter.all_adapters
+        workflows: Any = None
+        if settings.runs_in_workflows:
+            from agentburst.adapters.queue.contents import LargeContents
+            from agentburst.adapters.queue.temporal import connect as connect_temporal
+            from agentburst.agent_runtime.durable import PLUGINS
+            from agentburst.agent_runtime.workflows import Workflows
+
+            contents = LargeContents(engine, storage if settings.queue.contents == "storage" else None)
+            client = await connect_temporal(settings.queue, PLUGINS, cipher, contents)
+            workflows = Workflows(client, settings, bus, contents, runs.prepare, actions, runtime)
+            runs.workflows = workflows
+            async for slug, config in current_agents(uow):
+                try:
+                    runtime.validate(config)
+                except ValidationFailed as e:
+                    if "temporal" not in e.message.lower():  # such as a tool that is switched off: its runs say so
+                        continue
+                    raise RuntimeError(f"the agent '{slug}' cannot run: {e.message}") from e
+        #% endif
 
         async def adopt(changed: Settings) -> Callable[[], None]:
             """Refuses settings that would break an agent that works now."""
@@ -394,30 +454,43 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             health |= {"vector": vectors.ping, "storage": storage.ping}
         #% endif
         live = LiveConfig(raw, kept, prompts, adopt, uow, audit, skills)
+        agents = AgentService(uow, runtime, audit)
+        #% if cookiecutter.skills
+        proposals = SkillProposals(uow, audit, agents, live.put_skill) if f.skill_proposals else None
+        #% endif
+        #% if cookiecutter.schedules
+        schedules = ScheduleService(uow, runs, lambda: runtime.settings.agents.max_schedules, lambda: runtime.settings.agents.schedule_days)
+        #% endif
         container = Container(
             settings=settings, engine=engine, uow=uow, queue=queue, bus=bus,
             limiter=limiter, telemetry=telemetry, audit=audit,
-            logins=closing(Logins(settings.auth)), runtime=runtime, agents=AgentService(uow, runtime, audit),
-            threads=ThreadService(uow, runtime, storage, audit, telemetry, bus), runs=runs, actions=actions, live=live, prompts=prompts, messages=messages,
+            logins=closing(Logins(settings.auth)), runtime=runtime, agents=agents,
+            threads=ThreadService(uow, runtime, storage, audit, telemetry, bus{% if cookiecutter.rag %}, artifacts{% endif %}), runs=runs, actions=actions, live=live, prompts=prompts, messages=messages,
             images=images, speech=closing(HttpSpeech(settings.speech)),
             #% if cookiecutter.rag
-            knowledge=knowledge, sources=documents_from,
+            knowledge=knowledge, sources=documents_from, artifacts=artifacts,
             #% endif
             #% if cookiecutter.schedules
-            schedules=ScheduleService(uow, runs, lambda: runtime.settings.agents.max_schedules, lambda: runtime.settings.agents.schedule_days),
+            schedules=schedules,
             #% endif
             #% if cookiecutter.skills
-            skills=skills,
+            skills=skills, proposals=proposals,
             #% endif
             api_keys=ApiKeyService(uow, audit, settings.auth.api_key_pepper.get_secret_value()),
             webhooks=WebhookService(uow, SafeWebhookSender(settings.webhooks), audit, settings.webhooks.max_attempts, settings.retries.webhooks.wait), health=health,
         )  # fmt: skip
+#% if cookiecutter.queue == "temporal" or cookiecutter.all_adapters
+        container.workflows = container.threads.workflows = workflows
+        #% endif
         if kept or prompts:
             closing(live)
             await live.start()
         #% if cookiecutter.audit_copy != "none" or cookiecutter.all_adapters
         if settings.audit.copy_to.backend != "none":
             container.audit_sink = closing(load("audit", settings.audit.copy_to.backend)(settings.audit.copy_to))
+        #% else
+        if settings.audit.copy_to.backend != "none":  # better than a team that believes it has a copy
+            raise RuntimeError("audit.copy_to has no adapter in this project; it was created without the option audit_copy")
         #% endif
         #% if cookiecutter.rag
         if f.memory and f.semantic_recall:

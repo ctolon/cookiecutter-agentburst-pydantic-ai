@@ -50,6 +50,7 @@ The settings are the frame: an agent can only name what exists there, and only m
 | Field | What it does |
 |---|---|
 | `tools` | Tools the agent may use, see [tools.md](tools.md) |
+| `flow` | A graph flow that answers in place of the model, see [graph-flows.md](graph-flows.md) |
 | `knowledge_base_ids` | Knowledge bases that `search_knowledge` looks in, any number. The model is told their names and descriptions; those the user may not read are left out{% if not p.rag %}. Without effect in this project{% endif %} |
 #% if p.rag
 | `knowledge` | How it searches there: weights, number of passages, a filter it cannot leave, and `filter_fields` the model may use. See [knowledge.md](knowledge.md#where-to-set-them) |
@@ -62,6 +63,10 @@ The settings are the frame: an agent can only name what exists there, and only m
 #% endif
 | `planning` | A to-do list for tasks with several steps |
 | `files` | `none`, `scratch` (lives with the conversation) or `persistent` (also `/memories/`, kept for each user) |
+#% if p.rag
+| `artifacts` | Adds `/artifacts` for files that are results. The user lists and downloads them with `/v1/artifacts` |
+| `knowledge_files` | Adds `/knowledge`: the documents of `knowledge_base_ids` as text, read only |
+#% endif
 | `long_term_memory` | Loads `/memories/AGENTS.md` into every conversation; the agent keeps it up to date. Needs `persistent` |
 #% if p.skills
 | `skills` | Instructions for certain tasks, see [how-to/add-a-skill.md](how-to/add-a-skill.md){% if p.sandbox != "none" %}. With `sandbox`, the files are also in `/tmp/skills/<name>/` there, or where `sandbox.skills_dir` says, so scripts can run{% endif %} |
@@ -76,6 +81,21 @@ The settings are the frame: an agent can only name what exists there, and only m
 | `sandbox` | Shell commands in an isolated machine, see [sandbox.md](sandbox.md) |
 #% endif
 {{ "" }}
+### More, each off by default
+
+| Field | What it does |
+|---|---|
+| `advisor` | Name of a stronger model the agent may ask |
+| `adaptive_thinking`, `tell_budget`, `repair_calls` | Thinking by difficulty; the model knows what is left; broken calls are repaired |
+| `scan_tool_results` | Withholds tool results that look like an attack |
+| `background_tools` | Slow reading tools that run while the agent goes on |
+| `plan_mode` | Reads and plans first; acts once the user has approved the plan |
+| `reminders` with `remind_every`, `watch_every` with `watch_instructions`, `work_log`, `stale_files` | For long work: repeated rules, a second model that watches, a log, a note about changed files |
+#% if p.sandbox != "none"
+| `verify_commands`, `smart_search` | Commands that must have run before the end; search in code by meaning |
+#% endif
+| `writes_capabilities`, `writes_answer_formats` | The agent writes Python for itself. Read [harness.md](harness.md#agents-that-write-code-for-themselves) first |
+
 ## What it must not do
 
 | Field | What it does |
@@ -94,6 +114,8 @@ The settings are the frame: an agent can only name what exists there, and only m
 |---|---|
 | `response_schema` | The answer is JSON that follows this schema; it needs a `title` and the type `object` |
 | `guards` | Names from `guardrails.models` that judge this agent too, see [harness.md](harness.md#models-as-guards). Those for all agents stay |
+| `judge_calls`, `judge_question`, `judge_model` | A second model checks calls of these tools and blocks the risky ones. It comes after the approval of the user and does not replace it |
+| `routes` | Models with a sentence about each: for every answer one of them is chosen |
 | `rubric`, `max_revisions` | A second model call checks the answer against your criteria and asks for a revision |
 
 ## Its context

@@ -36,7 +36,8 @@ choose("{{ cookiecutter.queue }}", "queue", ["nats", "kafka", "rabbitmq", "tempo
 choose("{{ cookiecutter.event_bus }}", "eventbus", ["nats", "postgres", "rabbitmq", "kafka"])
 remove(ALL or "{{ cookiecutter.event_bus }}" in ("rabbitmq", "kafka"), f"{SRC}/adapters/eventbus/tail.py")
 choose("{{ cookiecutter.audit_copy }}", "audit", ["s3", "postgres", "kafka"])
-remove(ALL or "{{ cookiecutter.queue }}" == "temporal", "tests/contract/test_temporal.py", "docs/temporal.md")
+remove(ALL or "{{ cookiecutter.queue }}" == "temporal", "tests/contract/test_temporal.py", "tests/contract/test_workflows.py", "docs/temporal.md",
+       f"{SRC}/adapters/queue/contents.py", f"{SRC}/agent_runtime/workflows.py", f"{SRC}/agent_runtime/durable.py")
 remove(ALL or "{{ cookiecutter.audit_copy }}" != "none", f"{SRC}/adapters/audit", "tests/contract/test_audit_copy.py")
 if RAG:
     stores = ["milvus", "pgvector", "qdrant", "elasticsearch", "opensearch", "weaviate", "chroma", "redis", "mongodb", "pinecone"]
@@ -46,6 +47,7 @@ remove(ALL or "{{ cookiecutter.queue }}" == "service_bus", "deploy/servicebus.js
 remove(RAG, f"{SRC}/adapters/vector", f"{SRC}/adapters/storage", f"{SRC}/adapters/embedding", f"{SRC}/application/knowledge.py", f"{SRC}/application/passages.py", f"{SRC}/application/sources.py", f"{SRC}/adapters/documents", f"{SRC}/adapters/persistence/passages.py", "tests/unit/test_reader.py", f"{INTEGRATION}/test_sources.py",
        f"{SRC}/api/routers/knowledge.py", "tests/contract/test_vectors.py", "tests/contract/test_storage.py", f"{INTEGRATION}/test_knowledge.py",
        f"{INTEGRATION}/test_search.py", f"{SRC}/adapters/persistence/filters.py")  # fmt: skip
+remove(RAG, f"{SRC}/application/artifacts.py", f"{INTEGRATION}/test_artifacts.py")
 remove(ALL or {{ cookiecutter.mongodb_keys }}, f"{SRC}/adapters/keys/mongodb.py")
 remove({{ cookiecutter.jwt_auth }}, *(f"{SRC}/adapters/auth/{x}.py" for x in ("jwt", "oauth2", "claims")))
 remove({{ cookiecutter.openai_api }}, f"{SRC}/api/routers/openai.py", f"{SRC}/api/routers/responses.py", f"{INTEGRATION}/test_openai.py")
@@ -59,7 +61,7 @@ remove({{ cookiecutter.mcp_server or cookiecutter.openai_api or cookiecutter.a2a
 remove(WEB_SEARCH != "none", f"{SRC}/adapters/web.py", "tests/unit/test_web.py")
 remove(WEB_SEARCH == "searxng", "deploy/searxng.yml")
 remove({{ cookiecutter.schedules }}, f"{SRC}/api/routers/schedules.py", f"{SRC}/application/schedules.py", f"{INTEGRATION}/test_schedules.py")
-remove({{ cookiecutter.skills }}, f"{SRC}/skills", f"{SRC}/adapters/skills", f"{INTEGRATION}/test_skills.py")
+remove({{ cookiecutter.skills }}, f"{SRC}/skills", f"{SRC}/application/proposals.py", f"{SRC}/adapters/skills", f"{INTEGRATION}/test_skills.py")
 remove({{ cookiecutter.evals }}, f"{SRC}/evals", f"{INTEGRATION}/test_evals.py")
 remove({{ cookiecutter.opentelemetry }}, f"{INTEGRATION}/test_otlp.py")
 remove({{ cookiecutter.vault or cookiecutter.aws_secrets or cookiecutter.azure_secrets or cookiecutter.gcp_secrets }}, "tests/contract/test_secrets.py")

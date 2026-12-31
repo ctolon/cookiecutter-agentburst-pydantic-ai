@@ -8,7 +8,7 @@ flowchart LR
   start([You want to]) --> try[Try it] --> gs[getting-started]
   start --> know[Understand it] --> arch[system-design,<br/>architecture] --> harness[harness] --> mem[memory{% if p.rag %}, knowledge{% endif %}]
   start --> extend[Extend it] --> tool[add-a-tool] --> custom[build-a-custom-harness]
-  start --> run[Run it] --> setup[choose-a-setup] --> conf[configuration] --> ops[operations]{% if p.kubernetes %} --> k8s[kubernetes]{% endif %}
+  start --> run[Run it] --> setup[choose-a-setup] --> ref[reference-architecture] --> conf[configuration] --> ops[operations]{% if p.kubernetes %} --> k8s[kubernetes]{% endif %}
 ```
 
 | Understand | |
@@ -16,7 +16,9 @@ flowchart LR
 | [getting-started.md](getting-started.md) | Start it, look inside, first agent, first tool{% if p.rag %}, first document{% endif %}, real model |
 | [system-design.md](system-design.md) | The whole harness in pictures: parts, way of a question, tools{% if p.rag %}, knowledge{% endif %}, memory, guardrails, trust |
 | [architecture.md](architecture.md) | Layers, packages, life of a run, recovery, approval, live events, deployment |
+| [components.md](components.md) | Client, API, runtime, stores and what is outside, in one drawing, with the page for each part |
 | [harness.md](harness.md) | Everything around the model: order of the parts, one step, tools, subagents, context, limits, memory, checkpoints |
+| [graph-flows.md](graph-flows.md) | Steps in an order that code decides: when to take one, and how to write it |
 | [memory.md](memory.md) | What an agent can remember, which kind to choose, several at once, one of your own |
 #% if p.rag
 | [knowledge.md](knowledge.md) | Documents: formats and text recognition, passages, both searches, several knowledge bases, better results |
@@ -49,6 +51,9 @@ flowchart LR
 | Run it | |
 |---|---|
 | [choose-a-setup.md](choose-a-setup.md) | Which services, settings and profiles for development, one machine and many users |
+| [reference-architecture.md](reference-architecture.md) | A complete production installation: every server, what it does, and what is connected to what, in one drawing |
+| [production-hardening.md](production-hardening.md) | Which setting to choose for each part before real users come |
+| [gateway.md](gateway.md) | Let a gateway sign users in and pass their id on |
 | [operations.md](operations.md) | Processes and roles, server settings, dry run, health, metrics, periodic jobs, updates |
 | [live-configuration.md](live-configuration.md) | Change settings{% if p.skills %} and skills{% endif %} without a restart, keep and undo the changes |
 #% if p.kubernetes
@@ -120,6 +125,7 @@ flowchart LR
 | | |
 |---|---|
 | [Back up and restore](how-to/back-up-and-restore.md) | What to save, in which order, and what to look at afterwards |
+| [React to an incident](how-to/react-to-an-incident.md) | Stop an agent, a key or a user; replace a secret that has leaked; find out what happened |
 | [Change the encryption key](how-to/change-the-encryption-key.md) | Without a stop |
 | [Keep keys in a KMS or a database](how-to/keep-keys-in-a-kms.md) | The application makes them, a KMS locks them |
 | [Mask names and addresses](how-to/mask-names.md) | With Presidio, before an external model sees them |

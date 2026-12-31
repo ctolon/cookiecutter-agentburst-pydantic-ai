@@ -15,7 +15,7 @@ from agentburst.application import actions
 from agentburst.application.ports import RunContext
 from agentburst.domain.errors import OutcomeUnknown, QuotaExceeded, Unavailable
 from agentburst.domain.models import Principal, Run, RunStatus, Scope, ToolExecution, args_hash, new_id, now
-from tests.conftest import EMAIL, IBAN, KEY, Client, running, sse, steps_engine, postgres_only
+from tests.conftest import Client, EMAIL, IBAN, KEY, not_in_workflows, postgres_only, running, sse, steps_engine
 from tests.integration.test_runs import messenger, resume, sent, start_send
 
 ARGS = {"to": "a", "text": "b"}
@@ -454,6 +454,7 @@ async def test_a_run_ends_at_its_token_limit(make_settings: Any, user: str) -> N
         assert run["status"] == "failed" and run["error"]["code"] == "quota_exceeded"
 
 
+@not_in_workflows
 async def test_a_death_between_the_answer_and_its_checkpoint_loses_nothing(
     api: Client, user: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

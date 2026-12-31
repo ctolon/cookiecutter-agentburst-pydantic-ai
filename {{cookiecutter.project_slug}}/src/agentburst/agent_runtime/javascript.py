@@ -52,4 +52,4 @@ def javascript(limits: AgentSettings) -> FunctionToolset[Any]:
         """
         return await asyncio.to_thread(_evaluate, code, limits)
 
-    return FunctionToolset([run_javascript])
+    return FunctionToolset([run_javascript], id="javascript")

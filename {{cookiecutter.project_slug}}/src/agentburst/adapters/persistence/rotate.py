@@ -20,7 +20,7 @@ from agentburst.adapters.persistence.crypto import Cipher
 from agentburst.adapters.persistence.dialect import beside, is_sqlite, make_engine
 from agentburst.adapters.persistence.tables import STATE_FILE, STATE_TABLES, metadata
 #% if cookiecutter.rag
-from agentburst.adapters.persistence.tables import files
+from agentburst.adapters.persistence.tables import artifacts, files
 #% endif
 from agentburst.config.settings import Settings
 #% if cookiecutter.rag
@@ -83,7 +83,8 @@ async def _column(engine: AsyncEngine, cipher: Cipher, table: sa.Table, column: 
 async def _uploads(engine: AsyncEngine, storage: Any) -> int:
     done = 0
     async with engine.connect() as c:
-        keys = [f"files/{id}" for id in (await c.execute(sa.select(files.c.id))).scalars()]  # as StoredFile.storage_key
+        # as `storage_key` in domain/models.py
+        keys = [f"{folder}/{id}" for folder, table in (("files", files), ("artifacts", artifacts)) for id in (await c.execute(sa.select(table.c.id))).scalars()]
     for key in keys:
         try:
             done += await storage.renew(key)
