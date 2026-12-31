@@ -130,6 +130,7 @@ Metrics for Prometheus are on port `telemetry.metrics_port` (9464) of every proc
 | `agentburst_tokens_total` | direction |
 | `agentburst_actions_total` | tool, outcome |
 | `agentburst_actions_open` | |
+| `agentburst_flows_held` | |
 | `agentburst_jobs_unfinished` | kind: jobs that wait or are being worked on. The number to scale workers by |
 | `agentburst_approvals_total` | tool, decision |
 | `agentburst_guardrail_verdicts_total` | guard, place, verdict (`allowed` for models only) |
@@ -138,7 +139,7 @@ Metrics for Prometheus are on port `telemetry.metrics_port` (9464) of every proc
 | `agentburst_dependency_up` | name |
 
 #% if p.monitoring
-`deploy/prometheus/alerts.yml` has rules for failing runs, errors, slow answers, services that are down and actions with an unknown outcome. `make alerts` tests them. Grafana has a dashboard in `deploy/grafana`.
+`deploy/prometheus/alerts.yml` has rules for failing runs, errors, slow answers, services that are down, actions with an unknown outcome and graph flows that need an operator. `make alerts` tests them. Grafana has a dashboard in `deploy/grafana`.
 
 #% endif
 #% if p.langfuse
@@ -159,6 +160,7 @@ They run in the role `scheduler`. `worker.jobs` changes when: seconds, or a cron
 |---|---|---|
 | `recovery` | a third of `runs.lease_seconds` | Takes over work whose process died, expires approvals |
 | `reconciliation` | 60 s | Looks up actions with an unknown outcome |
+| `held_flows` | 60 s | With `features.graph_flows`: counts the flows that need an operator |
 #% if p.schedules
 | `schedules` | 5 s | Starts the runs that are due |
 #% endif
@@ -170,7 +172,7 @@ They run in the role `scheduler`. `worker.jobs` changes when: seconds, or a cron
 #% endif
 | `conversation_messages` | 5 s | With `features.conversation_messages`: delivers what conversations wrote to each other |
 | `dependencies` | 15 s | Measures `agentburst_dependency_up` |
-| `retention` | 1 h | Deletes old conversations, notes and files of memory, as `retention` says |
+| `retention` | 1 h | Deletes old conversations, notes, files of memory and ended graph flows, as `retention` says |
 #% if p.audit_copy != "none" or p.all_adapters
 | `audit_copy` | 10 s | With `audit.copy_to`: sends it the new entries of the audit trail |
 #% endif
@@ -194,6 +196,7 @@ Your own: [how-to/add-a-periodic-job.md](how-to/add-a-periodic-job.md).
 | `hash-password` | For `auth.basic.users` |
 | `dry-run` | [See above](#look-before-starting) |
 | `actions`, `settle ID succeeded\|failed --note …` | Actions with an unknown outcome |
+| `flows`, `flow-runs --status held`, `flow-run show\|history\|settle\|edit\|resume\|close\|approve\|reject ID` | Draw the graph flows; list those that ran; [let one go on](how-to/resume-a-held-flow.md) |
 | `verify-audit` | Check the [audit chains](#audit-trail) |
 | `rotate-key` | Encrypt everything again after [changing the key](how-to/change-the-encryption-key.md) |
 | `keys`, `keys --new`, `keys --rewrap` | [Keys that the application stores](how-to/keep-keys-in-a-kms.md): list them, make the next one, lock them with another key |
@@ -296,12 +299,15 @@ One record for each entry, with the chain as its key. Create the topic, with a r
 | Runs fail with `worker_lost` | The process died several times: memory limit, or a tool that kills it |
 | Runs fail with `timeout` | `runs.timeout_seconds`, `llm.models.<name>.timeout` |
 | Runs fail with `agent_error` | The log of the process at `run failed`, with the traceback and the id of the run |
-| `agentburst_actions_open` is above 0 | `agentburst-admin actions`; ask the other system, then `settle` |
+| `agentburst_actions_open` is above 0 | `agentburst-admin actions`; ask the other system, then `settle`. Until then no other call with the same target is sent for that user |
+| `agentburst_flows_held` is above 0, or runs fail with `needs_operator` | [how-to/resume-a-held-flow.md](how-to/resume-a-held-flow.md) |
 | 409 on a new run | The conversation has an active run, maybe one that waits for an approval |
 
 ## Updates
 
 A new version: run `agentburst-admin migrate`, then start the new processes. Old ones may still run, as long as a migration only adds.
+
+The migration `0005` changes how a graph flow is saved. A flow that waited for an approval before the update cannot go on after it, and its run fails without sending anything. Have waiting flows answered first, or ask the users to start again.
 
 {% if p.github_actions %}The workflow `update-dependencies` moves the packages of the harness to their newest releases once a week, runs the checks and opens one pull request, as a draft when a check fails. `make update` does the same on your machine.{% else %}`make update` moves the packages of the harness to their newest releases; run `make check` and `make test` afterwards.{% endif %} Pydantic AI and its harness are pinned to exact versions, because `agent_runtime` relies on details of them.
 

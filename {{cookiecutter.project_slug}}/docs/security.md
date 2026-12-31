@@ -48,6 +48,8 @@ A run, a conversation or an approval of somebody else answers 404, not 403, so i
 #% if p.rag
 | `knowledge:read`, `knowledge:write` | Knowledge bases and documents |
 #% endif
+| `flows:read` | Every graph flow with its state, masked. Each look is written to the audit log. Without it a user sees the steps of their own flows |
+| `flows:write` | Settle calls of a held flow, correct its state, let it go on |
 | `admin` | Everything, and `/v1/admin` |
 
 Every conversation belongs to a user. With `act_as` that is the one in `X-User-Id`, with a token the claim `user_claim`. A person signed in with a token or a password cannot name another user.

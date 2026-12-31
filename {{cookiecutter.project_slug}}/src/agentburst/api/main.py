@@ -28,7 +28,7 @@ from agentburst.adapters.telemetry.telemetry import instrument
 from agentburst.api import errors
 from agentburst.api.deps import request_limit
 from agentburst.api.protection import Protection
-from agentburst.api.routers import admin, agents, conversations, media
+from agentburst.api.routers import admin, agents, conversations, flows, media
 from agentburst.api.routers import live as live_config
 #% if cookiecutter.playground
 from agentburst import playground
@@ -137,6 +137,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     offered: dict[Surface, tuple[bool, list[APIRouter]]] = {
         "agents": (True, [agents.router]),
         "conversations": (True, [conversations.router]),
+        "flows": (f.graph_flows, [flows.router]),
         "admin": (True, [admin.router, *([live_config.router] if f.live_config else [])]),
         "memories": (f.memory, [conversations.memory_router]),
         "images": (f.images, [media.images_router]),

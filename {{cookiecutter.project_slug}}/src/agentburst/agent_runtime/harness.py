@@ -9,6 +9,7 @@ import posixpath
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from pydantic_ai.capabilities import AbstractCapability, CompactionThreshold, To
 #% if cookiecutter.code_interpreter in ["javascript", "both"] or (cookiecutter.rag and cookiecutter.sandbox != "none")
 from pydantic_ai.capabilities import Toolset
 #% endif
+from pydantic_ai.exceptions import ApprovalRequired
 from pydantic_ai.messages import ModelResponse, TextContent, ToolReturnPart, UserPromptPart
 from pydantic_ai.models import Model
 from pydantic_ai.output import ToolOutput
@@ -29,6 +31,7 @@ from pydantic_ai.workspaces import WorkspaceError
 #% if cookiecutter.skills
 from pydantic_ai.workspaces import LocalWorkspaceBackend
 #% endif
+from pydantic_ai.toolsets import ApprovalRequiredToolset
 from pydantic_ai_harness import FileSystem, Planning, ToolBudgets, WrapUpAtLimits
 from pydantic_ai_harness.compaction import ClearToolResults, CompactOnRequest, SummarizingCompaction
 from pydantic_ai_harness.goal import Goal
@@ -53,7 +56,7 @@ from agentburst.agent_runtime.approvals import Approvals
 from agentburst.agent_runtime.config import AgentConfig
 from agentburst.agent_runtime.context import KNOWLEDGE, NOTES, ContextBuilder, Wanted
 from agentburst.agent_runtime.extras import extras
-from agentburst.agent_runtime.flows import FLOW, NOT_WITH_FLOW
+from agentburst.agent_runtime.flows.base import FLOW, NOT_WITH_FLOW, begun
 from agentburst.agent_runtime.guardrails import guardrails
 from agentburst.agent_runtime.instructions import Instructions
 #% if cookiecutter.code_interpreter in ["javascript", "both"]
@@ -137,6 +140,21 @@ def reads_strangers(c: AgentConfig, approvals: Approvals) -> bool:
     return approvals.watched and any(approvals.exposes(n) for n in approvals.reach([*c.tools, *([c.flow] if c.flow else []), *(n for s in c.subagents for n in s.tools)]))
 
 
+@dataclass
+class AskUnlessRefused(ApprovalRequiredToolset[Any]):
+    """Does not ask the user about a call that would be refused, because an earlier one with the same target is not settled."""
+
+    approvals: Approvals | None = None
+
+    async def call_tool(self, name: str, tool_args: dict[str, Any], ctx: Any, tool: Any) -> Any:
+        try:
+            return await super().call_tool(name, tool_args, ctx, tool)
+        except ApprovalRequired as e:  # from here, or from a tool that asks by itself
+            if e.metadata or ctx.tool_call_approved or not (self.approvals and await self.approvals.hopeless([("", name, tool_args)])):
+                raise
+        return await self.wrapped.call_tool(name, tool_args, ctx, tool)
+
+
 class AskFirst(AbstractCapability[Any]):
     """Pauses the run for calls the user has to approve, whichever part of the agent offers the tool."""
 
@@ -147,8 +165,8 @@ class AskFirst(AbstractCapability[Any]):
     def get_wrapper_toolset(self, toolset: Any) -> Any:
         if self._ephemeral:  # nobody can approve later, so the model does not see these tools
             return toolset.filtered(lambda ctx, tool: not self._asks(tool.name, None, self._reads_strangers))
-        return toolset.approval_required(
-            lambda ctx, tool, args: self._asks(tool.name, args, ctx.deps.run.exposure.seen) or self._rules.asks(tool.name, args)
+        return AskUnlessRefused(
+            toolset, lambda ctx, tool, args: self._asks(tool.name, args, ctx.deps.run.exposure.seen) or self._rules.asks(tool.name, args), self._approvals
         )
 
     async def wrap_tool_execute(self, ctx: Any, *, call: Any, tool_def: Any, args: Any, handler: Any) -> Any:
@@ -483,7 +501,7 @@ class Harness:
             from pydantic_ai_harness.warn_on_cache_busts import WarnOnCacheBusts
 
             stack.append(WarnOnCacheBusts())
-        stack += extras(c, lambda c, name: self.aside(self.model(c, name)), model, self.files, reading, changing, routed=routed, main=main, machine=bool(self._machine(c)))
+        stack += extras(c, lambda c, name: self.aside(self.model(c, name)), model, self.files, reading, changing, routed=routed, goes_on=partial(begun, self.tools), main=main, machine=bool(self._machine(c)))
         stack += [PLUGINS[name]() for name in c.plugins]
         if self.settings.features.guardrails:
             stack += guardrails()

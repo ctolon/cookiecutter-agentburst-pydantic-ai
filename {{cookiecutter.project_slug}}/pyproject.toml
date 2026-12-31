@@ -31,7 +31,13 @@ dependencies = [
   "pydantic-settings[yaml]>=2.16,<3",
   "sqlalchemy[asyncio]>=2.1.10,<2.2",
   "alembic>=1.20,<2",
+#% if cookiecutter.flow_engine != "pydantic_graph"
+  "psycopg[binary,pool]>=3.3.11,<4",
+  "langgraph>=1.3.6,<2",
+  "langgraph-checkpoint-postgres>=3.3.1,<4",
+#% else
   "psycopg[binary]>=3.3.11,<4",
+#% endif
   "redis>=8.2,<9",
 #% if cookiecutter.jwt_auth
   "pyjwt[crypto]>=2.15,<3",
@@ -49,7 +55,7 @@ granian = ["granian>=3,<4"]
 #% if cookiecutter.playground
 chat = ["textual>=8.2,<9"]
 #% endif
-sqlite = [{% if cookiecutter.rag %}"sqlite-vec>=0.1.9", {% endif %}"aiosqlite>=0.21"]
+sqlite = [{% if cookiecutter.rag %}"sqlite-vec>=0.1.9", {% endif %}"aiosqlite>=0.21"{% if cookiecutter.flow_engine != "pydantic_graph" %}, "langgraph-checkpoint-sqlite>=3"{% endif %}]
 #% if "nats" in [cookiecutter.queue, cookiecutter.event_bus] or cookiecutter.all_adapters
 nats = ["nats-py>=2.17"]
 #% endif
@@ -242,10 +248,16 @@ layers = ["agentburst.bootstrap", "agentburst.application", "agentburst.domain"]
 name = "Application does not know adapters or frameworks"
 type = "forbidden"
 source_modules = ["agentburst.application", "agentburst.domain"]
-forbidden_modules = ["agentburst.adapters", "agentburst.api", "agentburst.worker", "agentburst.agent_runtime", "fastapi", "sqlalchemy", "pydantic_ai", "pydantic_ai_harness"]
+forbidden_modules = ["agentburst.adapters", "agentburst.api", "agentburst.worker", "agentburst.agent_runtime", "fastapi", "sqlalchemy", "pydantic_ai", "pydantic_ai_harness", "langgraph"]
 [[tool.importlinter.contracts]]
 name = "Only agent_runtime touches the harness"
 type = "forbidden"
 source_modules = ["agentburst.api", "agentburst.worker", "agentburst.adapters", "agentburst.config"]
 forbidden_modules = ["pydantic_ai_harness"]
+allow_indirect_imports = true
+[[tool.importlinter.contracts]]
+name = "Steps of a flow reach other systems only through tools"
+type = "forbidden"
+source_modules = ["agentburst.agent_runtime.flows.own"]
+forbidden_modules = ["agentburst.adapters", "openai", "anthropic", "pydantic_ai", "langchain", "langchain_openai", "deepagents", "httpx", "httpx2", "requests", "aiohttp", "sqlalchemy", "psycopg", "redis", "boto3"]
 allow_indirect_imports = true

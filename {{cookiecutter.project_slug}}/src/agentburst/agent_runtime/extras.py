@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from typing import Any
 from weakref import WeakKeyDictionary
 
@@ -15,6 +15,7 @@ from pydantic_ai.models import Model
 
 from agentburst.agent_runtime.config import AgentConfig
 from agentburst.agent_runtime.state import FileStore
+from agentburst.application.ports import RunContext
 
 log = logging.getLogger(__name__)
 RISK = (
@@ -75,9 +76,10 @@ class OnlyReading(AbstractCapability[Any]):
 
 
 def extras(
-    c: AgentConfig, model: Callable[[AgentConfig, str], Model], own: Model, files: FileStore, reading: set[str], changing: set[str], *, routed: Callable[[AgentConfig, str], Model], main: bool, machine: bool
+    c: AgentConfig, model: Callable[[AgentConfig, str], Model], own: Model, files: FileStore, reading: set[str], changing: set[str], *, routed: Callable[[AgentConfig, str], Model], goes_on: Callable[[RunContext, str, str], Awaitable[bool]], main: bool, machine: bool
 ) -> list[AbstractCapability[Any]]:
-    """`reading` holds the tools that change nothing, `changing` the others. `machine` is whether the agent has a sandbox."""
+    """`reading` holds the tools that change nothing, `changing` the others. `machine` is whether the agent has a sandbox.
+    `goes_on` tells whether a call, by run, tool and id, is a flow that began before."""
     out: list[AbstractCapability[Any]] = []
     judge = model(c, c.judge_model) if c.judge_model else own
     if c.repair_calls:
@@ -91,7 +93,13 @@ def extras(
     if c.judge_calls:
         from pydantic_ai_harness.tool_call_judge import ToolCallJudge
 
-        out.append(ToolCallJudge(judge, id="judge", question=c.judge_question or RISK, tools=c.judge_calls, include_conversation=True, on_uncertain="block"))
+        class Judge(ToolCallJudge[Any]):
+            async def before_tool_execute(self, ctx: Any, *, call: Any, tool_def: Any, args: dict[str, Any]) -> dict[str, Any]:
+                if await goes_on(ctx.deps.run, call.tool_name, call.tool_call_id):
+                    return args
+                return await super().before_tool_execute(ctx, call=call, tool_def=tool_def, args=args)
+
+        out.append(Judge(judge, id="judge", question=c.judge_question or RISK, tools=c.judge_calls, include_conversation=True, on_uncertain="block"))
     if c.background_tools:
         from pydantic_ai_harness import BackgroundTools
 

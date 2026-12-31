@@ -39,6 +39,7 @@ REFUSED = Counter("agentburst_sign_ins_refused_total", "Wrong keys, tokens and p
 GUARDS = Counter("agentburst_guardrail_verdicts_total", "What guardrails decided", ["guard", "place", "verdict"])
 JOBS = Counter("agentburst_jobs_total", "Jobs taken from the queue", ["kind", "outcome"])
 OPEN_ACTIONS = Gauge("agentburst_actions_open", "Calls without a confirmed outcome", multiprocess_mode="livemostrecent")
+HELD_FLOWS = Gauge("agentburst_flows_held", "Flows that wait for an operator", multiprocess_mode="livemostrecent")
 UNFINISHED_JOBS = Gauge("agentburst_jobs_unfinished", "Jobs that wait for a worker or are being done", ["kind"], multiprocess_mode="livemostrecent")
 DEPENDENCY_UP = Gauge("agentburst_dependency_up", "1 when a dependency answers", ["name"], multiprocess_mode="livemostrecent")
 
@@ -168,6 +169,9 @@ class AppTelemetry:
 
     def tool_finished(self, tool: str, outcome: str) -> None:
         TOOLS.labels(tool, outcome).inc()
+
+    def flows_held(self, count: int) -> None:
+        HELD_FLOWS.set(count)
 
     def actions_open(self, count: int) -> None:
         OPEN_ACTIONS.set(count)

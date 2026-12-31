@@ -41,6 +41,9 @@ from agentburst.adapters.persistence.encrypted_storage import EncryptedStorage
 #% endif
 from agentburst.adapters.persistence.dialect import beside, is_sqlite, make_engine
 from agentburst.adapters.persistence.tables import STATE_FILE, STATE_TABLES, metadata
+#% if cookiecutter.flow_engine != "pydantic_graph"
+from agentburst.adapters.persistence.flow_checkpoints import open_flow_checkpoints
+#% endif
 from agentburst.adapters.persistence.uow import uow_factory
 from agentburst.adapters.queue.by_role import JobQueues
 #% if cookiecutter.rag
@@ -82,10 +85,11 @@ from agentburst.adapters.mcp.client import McpServers
 #% endif
 from agentburst.agent_runtime.tools import builtin, own
 from agentburst.agent_runtime.approvals import Approvals
-from agentburst.agent_runtime.flows import Flows
 from agentburst.agent_runtime.flows import own as own_flows
+from agentburst.agent_runtime.flows.base import Flows, Parts
+from agentburst.agent_runtime.flows.steps import flow_tool
 from agentburst.agent_runtime.tools.base import Registry, Toolbox, to_json
-from agentburst.application.actions import ActionService
+from agentburst.application.actions import ActionService, Target
 from agentburst.application.admin import ApiKeyService, WebhookService
 from agentburst.application.agents import AgentService
 from agentburst.application.audit import Audit
@@ -93,7 +97,7 @@ from agentburst.application.images import ImageService
 #% if cookiecutter.audit_copy != "none" or cookiecutter.all_adapters
 from agentburst.application.ports import AuditSink
 #% endif
-from agentburst.application.ports import EventBus, MessageQueue, RateLimiter, RunContext, Speech, UowFactory
+from agentburst.application.ports import EventBus, FlowPolicy, MessageQueue, RateLimiter, RunContext, Speech, UowFactory
 from agentburst.application.messages import ConversationMessages
 #% if cookiecutter.rag
 from agentburst.application.artifacts import ArtifactService, folders_for
@@ -102,6 +106,7 @@ from agentburst.application.artifacts import ArtifactService, folders_for
 from agentburst.application.proposals import SkillProposals
 #% endif
 from agentburst.application.recall import RecallService
+from agentburst.application.flows import FlowRecords, FlowService
 from agentburst.application.runs import RunPolicy, RunService
 #% if cookiecutter.schedules
 from agentburst.application.schedules import ScheduleService
@@ -133,6 +138,7 @@ class Container:
     agents: AgentService
     threads: ThreadService
     runs: RunService
+    flows: FlowService
     actions: ActionService
     messages: ConversationMessages
     images: ImageService
@@ -274,7 +280,11 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
         def needs_approval(ctx: RunContext, tool: str) -> bool:
             return runtime.approvals.asks(tool, own=ctx.approvals, writes=True, exposed=ctx.exposure.seen)
 
-        actions = ActionService(uow, audit, telemetry, needs_approval)
+        def aim(tool: str) -> tuple[str, Target | None]:
+            found = runtime.registry.get(tool)
+            return (found.operation or tool, found.target) if found else (tool, None)
+
+        actions = fixed.actions = ActionService(uow, audit, telemetry, needs_approval, aim)
         box = Toolbox(settings, actions, uow, closing)
         own.register(fixed, box)
         checks = Checks()
@@ -340,6 +350,12 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
         images = ImageService(uow, lambda: runtime.settings)
         state, instrumentation = await stack.enter_async_context(_state(settings, steps, cipher)), telemetry.instrumentation()
 
+        flow_saver: Any = None
+        #% if cookiecutter.flow_engine != "pydantic_graph"
+        if f.graph_flows:
+            flow_saver = await stack.enter_async_context(open_flow_checkpoints(settings, cipher))
+        #% endif
+
         async def made_from(s: Settings) -> PydanticAgentRuntime:
             tools = Registry(fixed)
             if f.memory:
@@ -353,16 +369,17 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             #% if cookiecutter.mcp
             servers = McpServers(s.mcp_servers if f.mcp else {}, CredentialStore(uow))
             if f.mcp:
-                await mcp_tools.register(tools, servers, f.hitl, s.retries.tools)
+                await mcp_tools.register(tools, servers, f.hitl, s.retries.tools, actions, s.actions)
             #% endif
             if f.graph_flows:
                 flows = Flows()
                 own_flows.register(flows)
-                flows.join(tools, s, state[0], Approvals(f.hitl, s.hitl, tools))
+                flows.join(Parts(tools, s, Approvals(f.hitl, s.hitl, tools), actions, FlowRecords(uow), flow_saver), flow_tool)
             guards = Guards(s.guardrails, checks, judges(s, guard_http), telemetry.guard_decided) if f.guardrails else None
             made = PydanticAgentRuntime(
                 s, tools, *state, context.ContextBuilder(s.agents.context, sources), guards, telemetry.trace, instrumentation, images.load, sandbox, skills
             )
+            made.flow_saver = flow_saver
             made.names = NameFinder(s.names, guard_http) if s.names.url else None
             #% if cookiecutter.rag
             made.mount(folders_for(artifacts, knowledge))
@@ -388,6 +405,9 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
 
         runtime = await made_from(settings)
         runs = RunService(uow, runtime, bus, actions, audit, telemetry, policy(settings), images.attach)
+        flows_of_runs = FlowService(
+            uow, runtime, runs, actions, audit, telemetry, lambda: FlowPolicy(runtime.settings.flows.operator.edit, runtime.settings.flows.operator.resume)
+        )
 
 #% if cookiecutter.queue == "temporal" or cookiecutter.all_adapters
         workflows: Any = None
@@ -465,7 +485,7 @@ async def build(settings: Settings, *, single_process: bool = False) -> AsyncGen
             settings=settings, engine=engine, uow=uow, queue=queue, bus=bus,
             limiter=limiter, telemetry=telemetry, audit=audit,
             logins=closing(Logins(settings.auth)), runtime=runtime, agents=agents,
-            threads=ThreadService(uow, runtime, storage, audit, telemetry, bus{% if cookiecutter.rag %}, artifacts{% endif %}), runs=runs, actions=actions, live=live, prompts=prompts, messages=messages,
+            threads=ThreadService(uow, runtime, storage, audit, telemetry, bus{% if cookiecutter.rag %}, artifacts{% endif %}), runs=runs, actions=actions, flows=flows_of_runs, live=live, prompts=prompts, messages=messages,
             images=images, speech=closing(HttpSpeech(settings.speech)),
             #% if cookiecutter.rag
             knowledge=knowledge, sources=documents_from, artifacts=artifacts,

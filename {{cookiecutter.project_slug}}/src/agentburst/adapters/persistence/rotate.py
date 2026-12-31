@@ -18,6 +18,9 @@ from agentburst.adapters.files import TEMPORARY, write_file
 from agentburst.adapters.persistence.agent_folder import SEALED, AgentFolder
 from agentburst.adapters.persistence.crypto import Cipher
 from agentburst.adapters.persistence.dialect import beside, is_sqlite, make_engine
+#% if cookiecutter.flow_engine != "pydantic_graph"
+from agentburst.adapters.persistence.flow_checkpoints import rotate_flows
+#% endif
 from agentburst.adapters.persistence.tables import STATE_FILE, STATE_TABLES, metadata
 #% if cookiecutter.rag
 from agentburst.adapters.persistence.tables import artifacts, files
@@ -59,6 +62,10 @@ async def rotate(s: Settings, engine: AsyncEngine, cipher: Cipher, storage: Any 
         yield "files of agents", await asyncio.to_thread(_files, root / "agents", _agent_file(cipher))
     if s.persistence.checkpoints == "filesystem":
         yield "steps of conversations", await asyncio.to_thread(_files, root / "checkpoints", _step(cipher))
+    #% if cookiecutter.flow_engine != "pydantic_graph"
+    async for name, done in rotate_flows(s, cipher):
+        yield name, done
+    #% endif
 
 
 async def _column(engine: AsyncEngine, cipher: Cipher, table: sa.Table, column: sa.Column[Any], quoted: bool = False) -> int:

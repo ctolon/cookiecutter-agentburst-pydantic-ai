@@ -91,6 +91,10 @@ The capability `TemporalDurability` of Pydantic AI turns requests to a model and
 - **The history of a conversation** (`/v1/threads/{id}/history`) has one entry for each answer, not for each step.
 
 It does not work with `writes_capabilities`, `writes_answer_formats`, `background_tools` and `stale_files` of an agent, and an application or agent that asks for it is refused.
+#% if cookiecutter.flow_engine != "pydantic_graph"
+{{ "" }}
+A graph flow is one activity here, so Temporal shows none of its steps. Flows written with LangGraph need `flows.experimental_temporal_workflow: true`; without it the application does not start with `features.graph_flows` in this mode. Try it with your own flows before you rely on it.
+#% endif
 
 ### What Temporal keeps
 

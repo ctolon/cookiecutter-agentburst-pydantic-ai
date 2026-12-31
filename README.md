@@ -75,6 +75,7 @@ Features of the harness. The choice sets up the default assistant; each assistan
 | `skills` | **yes**: folders with a `SKILL.md` |
 | `code_interpreter` | **none**, python (code mode; the code may also call the read-only tools you choose), javascript (QuickJS), both |
 | `sandbox` | **none**, docker, opensandbox, openshell, pod, kubernetes, microvm, microsandbox, e2b, daytona, modal, all |
+| `flow_engine` | **pydantic_graph**, langgraph, both: the library for graph flows, processes whose steps code decides. With LangGraph the state after every step is kept, and an operator can correct it |
 | `mcp` | **yes**: tools from MCP servers |
 | `mcp_server` | **yes**: offers the assistants over MCP; Claude Code, Codex, OpenCode, Pi and LiteLLM connect, see `docs/clients.md` in the project |
 | `web_search` | **none**, searxng, tavily, brave: web search and page reading |

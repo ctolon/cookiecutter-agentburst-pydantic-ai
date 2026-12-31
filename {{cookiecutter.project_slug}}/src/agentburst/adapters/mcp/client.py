@@ -24,6 +24,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp_types import HEADER_MISMATCH, ElicitRequest, ElicitResult, Implementation, InputRequiredResult, Tool
 
 from agentburst.adapters.mcp.access import Caller, CredentialStore, McpAccess, SignIn, client
+from agentburst.application.ports import Waits
 from agentburst.config.settings import McpServer
 from agentburst.domain.errors import AgentburstError, Conflict, NotFound, Unavailable, ValidationFailed
 
@@ -31,7 +32,7 @@ ABOUT = Implementation(name="agentburst", version="1.0.0")
 
 
 @dataclass
-class Pause(Exception):
+class Pause(Waits):
     """What a call waits for. Plain data, because it is stored with the conversation."""
 
     server: str

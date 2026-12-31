@@ -9,6 +9,8 @@ from posixpath import normpath
 from typing import Any
 
 from agentburst.agent_runtime import commands
+from agentburst.agent_runtime.forwarding import current_run
+from agentburst.agent_runtime.outside import outside
 from agentburst.agent_runtime.tools.base import Registry
 from agentburst.config.settings import HitlSettings, HitlTool
 from agentburst.domain.models import ASK_USER, CLIENT
@@ -90,6 +92,20 @@ class Approvals:
         if exposed and self._s.untrusted and (writes or known or tool == SHELL or tool in LASTING or _kept(tool, args or {})):
             return True
         return self._command(asks, args) if tool == SHELL else asks
+
+    async def hopeless(self, calls: Iterable[tuple[str, str, dict[str, Any]]]) -> list[str]:
+        """Ids of the calls, given as id, tool and arguments, that would be refused because an earlier one with the same target
+        is not settled. The user is not asked about them."""
+        actions = self._tools.actions
+        wanted = [c for c in calls if c[1] in self._tools and self._tools[c[1]].writes]
+        if not wanted or actions is None:
+            return []
+
+        async def look() -> list[str]:
+            run = current_run.get()
+            return [id for id, tool, args in wanted if run and await actions.blocked(run, tool, args)]
+
+        return await outside("unresolved", list[str], look)
 
     def exposes(self, tool: str) -> bool:
         """Whether the result of this tool is text of strangers."""

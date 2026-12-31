@@ -38,13 +38,14 @@ In Kubernetes change the Secret `app-secrets` or `app-env`, then `kubectl rollou
 
 - `GET /v1/admin/audit-logs?action=…&resource=…`: who did what. `agentburst-admin verify-audit` shows whether somebody changed the log.
 - `agentburst-admin actions`: calls to other systems whose outcome is not known. Ask the other system, then `settle` them.
+- `agentburst-admin flow-runs --status held`: graph flows that stopped because of such a call. [Let them go on](resume-a-held-flow.md) or close them.
 - `GET /v1/admin/usage`: runs and tokens for each day and agent. A stolen key shows up as a jump.
 - The logs have an `X-Request-ID` for each request, which every answer of the API also carries.
 - The alert `SignInsRefused` and the metric `agentburst_sign_ins_refused_total`: somebody was guessing.
 
 ## Repair
 
-1. Undo in the other systems what an agent did. The action ledger has the arguments and results of each call.
+1. Undo in the other systems what an agent did. The action ledger has the results of each call, and the approvals have the arguments.
 2. Look at the notes of the users concerned (`/v1/memories`): text of a stranger that got in there works in every later conversation.
 #% if p.rag
 3. Delete the document that carried the instructions, if there was one.

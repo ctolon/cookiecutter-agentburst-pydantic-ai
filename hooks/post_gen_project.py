@@ -53,7 +53,7 @@ remove({{ cookiecutter.jwt_auth }}, *(f"{SRC}/adapters/auth/{x}.py" for x in ("j
 remove({{ cookiecutter.openai_api }}, f"{SRC}/api/routers/openai.py", f"{SRC}/api/routers/responses.py", f"{INTEGRATION}/test_openai.py")
 remove({{ cookiecutter.ag_ui }}, f"{SRC}/api/routers/agui.py", f"{INTEGRATION}/test_agui.py")
 remove({{ cookiecutter.a2a }}, f"{SRC}/api/routers/a2a.py", f"{SRC}/agent_runtime/tools/a2a.py", f"{INTEGRATION}/test_a2a.py")
-remove({{ cookiecutter.mcp }}, f"{SRC}/agent_runtime/tools/mcp.py", f"{INTEGRATION}/test_mcp.py", f"{SRC}/adapters/mcp", f"{SRC}/api/routers/mcp.py")
+remove({{ cookiecutter.mcp }}, f"{SRC}/agent_runtime/tools/mcp.py", f"{INTEGRATION}/test_mcp.py", f"{INTEGRATION}/test_mcp_writes.py", f"{SRC}/adapters/mcp", f"{SRC}/api/routers/mcp.py")
 remove({{ cookiecutter.playground }}, f"{SRC}/playground", f"{SRC}/chat.py", f"{INTEGRATION}/test_playground.py", f"{INTEGRATION}/test_chat.py")
 WEB_SEARCH = "{{ cookiecutter.web_search }}"
 remove({{ cookiecutter.mcp_server }}, f"{SRC}/api/routers/mcp_server.py", f"{INTEGRATION}/test_mcp_server.py")
@@ -63,6 +63,9 @@ remove(WEB_SEARCH == "searxng", "deploy/searxng.yml")
 remove({{ cookiecutter.schedules }}, f"{SRC}/api/routers/schedules.py", f"{SRC}/application/schedules.py", f"{INTEGRATION}/test_schedules.py")
 remove({{ cookiecutter.skills }}, f"{SRC}/skills", f"{SRC}/application/proposals.py", f"{SRC}/adapters/skills", f"{INTEGRATION}/test_skills.py")
 remove({{ cookiecutter.evals }}, f"{SRC}/evals", f"{INTEGRATION}/test_evals.py")
+ENGINE = "{{ cookiecutter.flow_engine }}"
+remove(ENGINE != "langgraph", f"{SRC}/agent_runtime/flows/pydantic_graph.py", f"{INTEGRATION}/test_flow_recovery.py")
+remove(ENGINE != "pydantic_graph", f"{SRC}/agent_runtime/flows/langgraph.py", *(f"{SRC}/adapters/persistence/{x}.py" for x in ("flow_checkpoints", "langgraph_folder", "langgraph_state")), f"{INTEGRATION}/test_langgraph_flows.py")
 remove({{ cookiecutter.opentelemetry }}, f"{INTEGRATION}/test_otlp.py")
 remove({{ cookiecutter.vault or cookiecutter.aws_secrets or cookiecutter.azure_secrets or cookiecutter.gcp_secrets }}, "tests/contract/test_secrets.py")
 remove("{{ cookiecutter.code_interpreter }}" in ("javascript", "both"), f"{SRC}/agent_runtime/javascript.py")

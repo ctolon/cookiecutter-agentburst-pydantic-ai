@@ -4,17 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import os
+#% if cookiecutter.flow_engine != "langgraph"
 from dataclasses import dataclass
+#% endif
 from typing import Any
 
 import pytest
+#% if cookiecutter.flow_engine != "langgraph"
 from pydantic_ai.exceptions import ApprovalRequired
 from pydantic_graph import BaseNode, End, GraphRunContext
+#% endif
 
 from agentburst.adapters.llm.fake import ScriptedChatModel
+#% if cookiecutter.flow_engine != "langgraph"
 from agentburst.agent_runtime.flows import Flow, Flows, Steps, own as own_flows
 from agentburst.agent_runtime.tools import own as own_tools
 from agentburst.agent_runtime.tools.base import schema_tool
+#% endif
 from tests.conftest import Client, running
 from tests.integration.test_api import make_agent
 from tests.integration.test_runs import resume
@@ -101,6 +107,7 @@ async def test_a_cancelled_flow_sends_nothing(api: Client, user: str) -> None:
     assert not await calls(api, run["id"])
 
 
+#% if cookiecutter.flow_engine != "langgraph"
 @dataclass
 class Nothing:
     """A flow without a state."""
@@ -180,3 +187,4 @@ async def test_a_tool_that_asks_after_its_approval_still_runs(make_settings: Any
         ScriptedChatModel.seen.clear()
         run = await api.ask(api.as_(user), 'use hello_world {"name": "Ada"}', agent["slug"])
         assert run["usage"]["model_calls"] == len(ScriptedChatModel.seen) == 2, run  # also those without a result
+#% endif
